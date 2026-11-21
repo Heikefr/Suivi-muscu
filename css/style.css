@@ -1,3 +1,17 @@
+/* =====================================================================
+   Suivi muscu : feuille de style
+   ---------------------------------------------------------------------
+   1. Couleurs et bases          5. Accueil et planning
+   2. Composants communs         6. Composer une séance
+   3. Fenêtres et messages       7. Séance de musculation
+   4. Thèmes (haltéro, Hyrox)    8. Hyrox et circuits
+                                 9. Progression, records, réglages
+                                 9 bis. Valeur à taper
+                                10. Classes utilitaires (u-…)
+   Les thèmes viennent après les composants : leur fond l'emporte sur celui des fenêtres.
+   ===================================================================== */
+
+/* ---------- 1. Couleurs et bases ---------- */
 :root {
   --fond: #0E1013;
   --carte: #181B20;
@@ -13,7 +27,8 @@
   --accent-doux: #E9ECF0;
   --orange: #FFB86B;
   --muscle: #FF3B47;
-  --titre: 'Space Grotesk', Inter, system-ui, sans-serif;
+  /* Police de l'iPhone (San Francisco) : rien à télécharger, marche hors ligne. */
+  --titre: 'SF Pro Display', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   color-scheme: dark;
 }
 
@@ -23,13 +38,13 @@ html, body {
   margin: 0;
   background: var(--fond);
   color: var(--texte);
-  font-family: Inter, system-ui, -apple-system, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
 }
 
-button, input { font: inherit; color: inherit; }
-button { cursor: pointer; touch-action: manipulation; }
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+input { font: inherit; color: inherit; }
 button:disabled { opacity: .4; cursor: default; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -56,9 +71,11 @@ h2 { margin: 0; font-family: var(--titre); font-size: 22px; font-weight: 700; li
 .sur-titre { font-size: 13px; color: var(--doux); font-weight: 500; }
 .petit { font-size: 13px; color: var(--doux); line-height: 1.4; }
 .label { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-.entete { display: flex; align-items: flex-start; gap: 12px; }
-.entete > div { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.chiffre { font-family: var(--titre); font-size: 34px; font-weight: 700; line-height: 1; }
+.entete { display: flex; align-items: center; gap: 12px; }
+.entete > div { flex: 1; display: flex; flex-direction: column; gap: 2px; }
 
+/* Mises en page */
 .carte {
   background: var(--carte);
   border: 1px solid var(--bord);
@@ -69,7 +86,10 @@ h2 { margin: 0; font-family: var(--titre); font-size: 22px; font-weight: 700; li
 .ligne { display: flex; align-items: center; gap: 12px; }
 .grille2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .grille3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.cache { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 
+/* ---------- 2. Composants communs ---------- */
+/* Boutons */
 .btn-icone {
   width: 44px; height: 44px; flex-shrink: 0;
   border-radius: 12px; background: var(--carte); border: 1px solid var(--bord);
@@ -95,7 +115,20 @@ h2 { margin: 0; font-family: var(--titre); font-size: 22px; font-weight: 700; li
   color: var(--doux); font-size: 14px; font-weight: 600;
 }
 .btn-danger { color: #FF8A80; }
+.btn-ajout {
+  height: 52px; border-radius: 14px; border: 1px dashed var(--gris); background: transparent;
+  font-size: 15px; font-weight: 600;
+}
+.btn-mini {
+  width: 36px; height: 36px; flex-shrink: 0; border-radius: 10px; border: 1px solid var(--bord);
+  background: var(--carte); color: var(--texte); display: flex; align-items: center; justify-content: center; padding: 0;
+}
+.btn-retirer {
+  width: 44px; height: 44px; flex-shrink: 0; border-radius: 10px; border: none;
+  background: var(--carte2); color: var(--doux); display: flex; align-items: center; justify-content: center;
+}
 
+/* Lignes à choisir (listes d'exercices, séances…) */
 .choix {
   display: flex; align-items: center; gap: 12px; width: 100%;
   min-height: 64px; text-align: left;
@@ -105,14 +138,29 @@ h2 { margin: 0; font-family: var(--titre); font-size: 22px; font-weight: 700; li
 .choix > span:first-child { flex: 1; display: flex; flex-direction: column; gap: 3px; }
 .choix .nom { font-size: 16px; font-weight: 600; }
 .choix.pointille { background: transparent; border-style: dashed; border-color: var(--gris); }
+.choix.selection { border-color: var(--accent); }
+.carre-plus {
+  width: 40px; height: 40px; flex: 0 0 40px !important; border-radius: 12px; background: var(--carte2);
+  display: flex !important; align-items: center; justify-content: center;
+}
+.mini-dessin {
+  width: 44px; height: 44px; flex: 0 0 44px !important; border-radius: 10px; background: var(--carte2);
+  display: flex !important; align-items: center; justify-content: center;
+  --fond-dessin: var(--carte2);
+}
+.choix > span.mini-dessin + span, .choix > span.carre-plus + span { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.groupe-titre { font-size: 13px; color: var(--doux); font-weight: 600; margin-top: 4px; }
+.groupe-titre.h { color: #FF8A5B; }
+.exclu { opacity: .5; }
 
+/* Carte mise en avant, bandeau d'information */
 .conseillee {
   background: var(--accent); color: var(--fond);
   border-radius: 20px; padding: 20px;
   display: flex; flex-direction: column; gap: 14px;
 }
 .conseillee .titre { font-family: var(--titre); font-size: 28px; font-weight: 700; line-height: 1.1; }
-
+button.conseillee { width: 100%; font-family: inherit; }
 .bandeau {
   border: 1px solid var(--accent); border-radius: 14px; padding: 12px 14px;
   font-size: 14px; line-height: 1.4;
@@ -133,120 +181,21 @@ h2 { margin: 0; font-family: var(--titre); font-size: 22px; font-weight: 700; li
 }
 .nav button.actif { color: var(--accent); }
 
-/* Exercice */
-.barres { display: grid; gap: 4px; }
-.barres div { height: 4px; border-radius: 2px; background: var(--bord); }
-.barres div.fait { background: var(--accent); }
-
-.illu { display: flex; gap: 12px; }
-.illu .dessin {
-  width: 112px; height: 112px; flex-shrink: 0; border-radius: 12px;
-  background: var(--carte2); display: flex; align-items: center; justify-content: center;
+/* Pastilles de titre et étiquettes Muscu / Hyrox */
+.pastille {
+  width: 46px; height: 46px; flex-shrink: 0; border-radius: 13px;
+  background: var(--accent); color: var(--fond);
+  display: flex; align-items: center; justify-content: center;
 }
-.illu .texte { display: flex; flex-direction: column; gap: 6px; justify-content: center; font-size: 14px; line-height: 1.4; }
-
-.chiffre { font-family: var(--titre); font-size: 34px; font-weight: 700; line-height: 1; }
-.case { display: flex; flex-direction: column; gap: 4px; text-align: left; }
-button.case { background: var(--carte); border: 1px solid var(--bord); border-radius: 16px; padding: 14px 16px; }
-
-.serie {
-  display: flex; align-items: center; gap: 12px;
-  height: 48px; padding: 0 14px; border-radius: 12px;
+.pastille-appli { background: var(--hyrox); color: #0E1013; }
+.etiquette {
+  flex-shrink: 0; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  padding: 4px 7px; border-radius: 7px; color: #0E1013;
 }
-.serie.faite { background: var(--carte); }
-.serie.avenir { border: 1px solid var(--bord); color: var(--doux); }
-.serie.active { height: 60px; padding: 0 8px 0 14px; background: var(--carte); border: 2px solid var(--accent); }
-.serie .titre { flex: 1; font-size: 15px; font-weight: 600; }
-.serie.active .titre { font-weight: 700; }
-.rond { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--gris); }
+.etiquette.muscu { background: var(--muscu); }
+.etiquette.hyrox { background: var(--hyrox); }
 
-.stepper { display: flex; align-items: center; gap: 4px; }
-.stepper button {
-  width: 44px; height: 44px; border-radius: 10px; border: none;
-  background: var(--carte2); font-size: 22px;
-}
-.stepper .val { min-width: 72px; text-align: center; font-family: var(--titre); font-size: 20px; font-weight: 700; }
-
-/* Récup */
-.minuteur { align-self: center; position: relative; width: 240px; height: 240px; }
-.minuteur .centre {
-  position: absolute; inset: 0;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-}
-.minuteur .temps { font-family: var(--titre); font-size: 64px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-.anneau { transition: stroke-dasharray .25s linear; }
-.choix-ressenti button {
-  height: 48px; border-radius: 12px;
-  background: var(--carte2); border: 1px solid var(--bord);
-  font-size: 15px; font-weight: 600;
-}
-.choix-ressenti button.on { background: var(--accent); border-color: var(--accent); color: var(--fond); font-weight: 700; }
-
-/* Clignotement doux de fin de récup */
-.flash {
-  position: fixed; inset: 0; pointer-events: none; z-index: 50;
-  background: var(--accent); opacity: 0;
-  animation: flash 2.4s ease-in-out 1;
-}
-@keyframes flash {
-  0%, 33%, 66%, 100% { opacity: 0; }
-  16%, 50%, 83% { opacity: .22; }
-}
-
-/* Progression */
-.graph { display: grid; gap: 10px; align-items: end; height: 150px; }
-.graph .col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%; }
-.graph .barre { width: 100%; border-radius: 8px; background: var(--gris); }
-.graph .col.der .barre { background: var(--accent); }
-.graph .col.der .v { color: var(--accent); font-weight: 700; }
-.graph .v { font-size: 13px; font-weight: 600; }
-.dates { display: grid; gap: 10px; font-size: 11px; color: var(--doux); text-align: center; }
-.hausse { color: #7FD88F; }
-.stable { color: var(--orange); }
-.baisse { color: #FF8A80; }
-.choix.selection { border-color: var(--accent); }
-
-/* Fenêtres */
-.voile {
-  position: fixed; inset: 0; z-index: 20;
-  background: rgba(0, 0, 0, .6);
-  display: flex; align-items: flex-end; justify-content: center;
-}
-.feuille {
-  width: 100%; max-width: 520px; max-height: 88dvh; overflow-y: auto;
-  background: var(--carte); border-top-left-radius: 22px; border-top-right-radius: 22px;
-  padding: 20px 20px calc(env(safe-area-inset-bottom) + 20px);
-  display: flex; flex-direction: column; gap: 14px;
-}
-
-.toast {
-  position: fixed; left: 50%; transform: translateX(-50%);
-  top: calc(env(safe-area-inset-top) + 12px); z-index: 30;
-  background: var(--texte); color: var(--fond);
-  padding: 12px 16px; border-radius: 12px; font-size: 14px; font-weight: 600;
-  max-width: calc(100% - 40px); text-align: center;
-}
-
-.groupe-titre { font-size: 13px; color: var(--doux); font-weight: 600; margin-top: 4px; }
-.exclu { opacity: .5; }
-.liste-perf { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
-.liste-perf div { display: flex; justify-content: space-between; gap: 12px; }
-.cache { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
-
-/* ---------- 0.2 ---------- */
-button.conseillee { width: 100%; font-family: inherit; }
-.titre-seance { font-family: var(--titre); font-size: 22px !important; font-weight: 700; }
-.pointille-accent { background: transparent; border: 1px dashed var(--accent); }
-.carre-plus {
-  width: 40px; height: 40px; flex: 0 0 40px !important; border-radius: 12px; background: var(--carte2);
-  display: flex !important; align-items: center; justify-content: center;
-}
-.mini-dessin {
-  width: 44px; height: 44px; flex: 0 0 44px !important; border-radius: 10px; background: var(--carte2);
-  display: flex !important; align-items: center; justify-content: center;
-}
-.choix > span.mini-dessin + span, .choix > span.carre-plus + span { flex: 1; display: flex; flex-direction: column; gap: 3px; }
-
+/* Puces, segments, réglage − / + */
 .puces { display: flex; gap: 8px; flex-wrap: wrap; }
 .puces.defile { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 0 20px; }
 .puces.defile::-webkit-scrollbar { display: none; }
@@ -257,31 +206,20 @@ button.conseillee { width: 100%; font-family: inherit; }
 .puce.on { background: var(--accent); border-color: var(--accent); color: var(--fond); font-weight: 700; }
 .puce.h { color: #FF8A5B; border-color: #5A3524; background: #1E1612; }
 .puce.h.on { background: #FF8A5B; color: #120E0C; }
+.segment { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; background: var(--carte); border-radius: 14px; padding: 4px; }
+.segment button { height: 44px; border-radius: 11px; border: none; background: transparent; color: var(--doux); font-size: 14px; font-weight: 600; }
+.segment button.on { background: var(--accent); color: var(--fond); font-weight: 700; }
+.segment-court { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 150px; flex-shrink: 0; }
+.segment-court button { height: 38px; font-size: 13px; }
+.stepper { display: flex; align-items: center; gap: 4px; }
+.stepper button {
+  width: 44px; height: 44px; border-radius: 10px; border: none;
+  background: var(--carte2); font-size: 22px;
+}
+.stepper .val { min-width: 72px; text-align: center; font-family: var(--titre); font-size: 20px; font-weight: 700; }
+.stepper .val.val-large { min-width: 96px; }
 
-.case-seance {
-  display: flex; align-items: center; gap: 10px;
-  background: var(--carte); border: 1px solid var(--bord); border-radius: 14px; padding: 10px 8px 10px 14px;
-}
-.case-choix {
-  flex: 1; display: flex; flex-direction: column; gap: 3px; text-align: left;
-  background: transparent; border: none; padding: 0; min-height: 44px;
-}
-.nom-case { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; }
-.raison { font-size: 12px; color: var(--accent); line-height: 1.35; }
-.btn-retirer {
-  width: 44px; height: 44px; flex-shrink: 0; border-radius: 10px; border: none;
-  background: var(--carte2); color: var(--doux); display: flex; align-items: center; justify-content: center;
-}
-.btn-ajout {
-  height: 52px; border-radius: 14px; border: 1px dashed var(--gris); background: transparent;
-  font-size: 15px; font-weight: 600;
-}
-.barre-action {
-  position: sticky; bottom: 0; z-index: 4;
-  margin: 0 -20px -24px; padding: 12px 20px calc(env(safe-area-inset-bottom) + 16px);
-  background: linear-gradient(to bottom, rgba(14, 16, 19, 0), var(--fond) 22%);
-}
-
+/* Champs */
 .recherche {
   display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px;
   border-radius: 12px; background: var(--carte); border: 1px solid var(--bord);
@@ -291,135 +229,10 @@ button.conseillee { width: 100%; font-family: inherit; }
   height: 48px; border-radius: 12px; background: var(--carte2); border: 1px solid var(--bord);
   padding: 0 14px; font-size: 16px; width: 100%;
 }
-
-.ligne-coche {
-  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; text-align: left;
-  background: var(--carte); border: 1px solid var(--bord); border-radius: 14px; padding: 8px 14px;
-}
-.ligne-coche .coche {
-  width: 24px; height: 24px; flex-shrink: 0; border-radius: 7px; border: 2px solid var(--gris);
-  display: flex; align-items: center; justify-content: center; color: var(--fond);
-}
-.ligne-coche .txt { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-.ligne-coche .nom { font-size: 15px; font-weight: 600; }
-.ligne-coche .ordre { font-size: 14px; font-weight: 700; color: var(--accent); min-width: 18px; text-align: right; }
-.ligne-coche.on { border: 2px solid var(--accent); }
-.ligne-coche.on .coche { background: var(--accent); border-color: var(--accent); }
-.ligne-coche.h { background: #1E1612; border-color: #3A2419; }
-.ligne-coche.h .petit { color: #C9B3A8; }
-.ligne-coche.h.on { border-color: #FF8A5B; }
-.ligne-coche.h.on .coche { background: #FF8A5B; border-color: #FF8A5B; }
-.ligne-coche.h .ordre { color: #FF8A5B; }
-.groupe-titre.h { color: #FF8A5B; }
-
-/* Haltérophilie : même structure, couleurs à part pour s'y retrouver */
-.theme-haltero {
-  --accent: #FF8A5B; --accent-doux: #FFB08F;
-  --fond: #120E0C; --carte: #1E1612; --carte2: #2A1C16; --bord: #3A2419;
-  --doux: #C9B3A8; --gris: #6A4A3C;
-  background: var(--fond);
-}
-.lien-chiffre { background: transparent; border: none; padding: 0; text-align: left; line-height: 1; }
-.choix-reps { display: grid; gap: 10px; }
-.choix-reps button {
-  height: 60px; border-radius: 16px; border: 1px solid var(--bord); background: var(--carte);
-  font-size: 18px; font-weight: 700;
-}
-.choix-reps button.on { background: var(--accent); border-color: var(--accent); color: var(--fond); }
-
-.ligne-coche .mini-dessin, .case-seance .mini-dessin { display: flex; }
-.case-seance { padding-left: 10px; }
-.ligne-coche { padding-left: 10px; }
-
-/* ---------- Hyrox (0.3) ---------- */
-.theme-hyrox {
-  --accent: var(--hyrox); --accent-doux: #FFF27A;
-  --fond: #11100B; --carte: #1C1A12; --carte2: #27251A; --bord: #36321F;
-  --doux: #B8B29B; --gris: #5F5A43;
-  background: var(--fond);
-}
-.theme-hyrox .barre-action { background: linear-gradient(to bottom, rgba(17, 16, 11, 0), var(--fond) 22%); }
-.segments { display: grid; gap: 4px; }
-.segments div { height: 6px; border-radius: 3px; background: var(--bord); }
-.segments div.on { background: var(--accent); }
-.barres-h { display: flex; gap: 4px; }
-.barres-h div { height: 4px; border-radius: 2px; background: var(--bord); }
-.barres-h div.fait { background: var(--accent); }
-.barres-h div.encours { background: #6B6020; }
-.rond-h {
-  width: 26px; height: 26px; flex-shrink: 0; border-radius: 50%; border: 2px solid var(--gris);
-  display: flex; align-items: center; justify-content: center;
-}
-.rond-h.fait { background: var(--accent); border-color: var(--accent); }
-.rond-h.fait svg { width: 16px; height: 16px; }
-.etape {
-  display: flex; align-items: center; gap: 12px; min-height: 56px;
-  padding: 8px 12px; border-radius: 12px; background: var(--carte); border: 1px solid var(--bord);
-}
-.etape .txt { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-.etape .nom { font-size: 15px; font-weight: 600; }
-.etape.faite { opacity: .7; }
-.etape.avenir { background: transparent; }
-.etape.active { border: 2px solid var(--accent); padding: 12px; }
-.etape .mini-dessin { display: flex; }
-.temps-h { font-family: var(--titre); font-size: 64px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-.segment { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; background: var(--carte); border-radius: 14px; padding: 4px; }
-.segment button { height: 44px; border-radius: 11px; border: none; background: transparent; color: var(--doux); font-size: 14px; font-weight: 600; }
-.segment button.on { background: var(--accent); color: var(--fond); font-weight: 700; }
-.repere { display: flex; align-items: center; gap: 10px; min-height: 52px; border-bottom: 1px solid var(--bord); }
-.repere:last-child { border-bottom: none; }
-.repere .lib { flex: 1; font-size: 15px; }
-.repere input {
-  width: 84px; height: 40px; border-radius: 10px; border: 1px solid var(--bord); background: var(--carte2);
-  text-align: center; font-size: 16px; font-weight: 700;
-}
-.repere .al { width: 92px; text-align: right; font-size: 12px; }
+.zone-texte { height: auto; padding: 12px 14px; line-height: 1.4; resize: none; font-family: inherit; }
 .champ-date { background: transparent; border: none; font-size: 17px; font-weight: 600; padding: 0; color: var(--texte); color-scheme: dark; }
 
-/* Schémas : le fond sert à détourer le bras qui passe devant le buste. */
-.dessin, .mini-dessin { --fond-dessin: var(--carte2); }
-
-/* ---------- 0.5 : réglages, échauffement, records, carte des muscles, sauvegarde ---------- */
-.note { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; min-height: 52px; }
-.texte-note { font-size: 15px; font-weight: 600; line-height: 1.35; white-space: pre-wrap; }
-.zone-texte { height: auto; padding: 12px 14px; line-height: 1.4; resize: none; font-family: inherit; }
-.chauffe { background: transparent; border: 1px dashed var(--gris); }
-.chauffe .passer { min-height: 0; padding: 0; color: var(--doux); }
-.paliers { display: grid; gap: 8px; text-align: center; }
-.paliers > div { background: var(--carte2); border-radius: 12px; padding: 10px 4px; border: 2px solid transparent; display: flex; flex-direction: column; gap: 2px; }
-.paliers strong { font-size: 17px; }
-.paliers .fait { opacity: .5; }
-.paliers .encours { border-color: var(--accent); }
-.carte-muscles { display: flex; justify-content: space-around; }
-.legende-muscles { display: flex; justify-content: center; gap: 16px; }
-.legende-muscles i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--muscle); margin-right: 6px; }
-.n1 { opacity: .38; } .n2 { opacity: .68; } .n3 { opacity: 1; }
-.ligne-muscle { display: flex; align-items: center; gap: 10px; font-size: 14px; }
-.ligne-muscle .nom { width: 92px; }
-.ligne-muscle .jauge { flex: 1; height: 8px; border-radius: 4px; background: var(--bord); overflow: hidden; }
-.ligne-muscle .jauge span { display: block; height: 8px; border-radius: 4px; background: var(--muscle); }
-.ligne-muscle .petit { width: 62px; text-align: right; }
-.liste-records { padding: 4px 14px; }
-.ligne-record { display: flex; align-items: center; gap: 10px; min-height: 54px; border-bottom: 1px solid var(--bord); }
-.ligne-record:last-child { border-bottom: none; }
-.ligne-record .nom { font-size: 15px; font-weight: 600; }
-.ligne-record .valeur { font-family: var(--titre); font-size: 18px; font-weight: 700; white-space: nowrap; }
-.rappel-sauvegarde { display: flex; align-items: center; gap: 10px; }
-.rappel-sauvegarde > span { flex: 1; }
-.rappel-sauvegarde button { width: auto; height: 44px; padding: 0 14px; border-color: var(--accent); color: var(--accent); }
-
-/* ---------- 0.7 : récup, échauffement, Ma séance, douleur ---------- */
-.a-eviter { font-size: 14px; line-height: 1.45; padding: 10px 12px; border-radius: 12px; background: var(--carte2); }
-.a-eviter strong { color: var(--orange, #FFB86B); }
-.lien-gene { align-self: flex-start; min-height: 32px; padding: 0; color: var(--doux); font-size: 13px; }
-.lien-gene.notee { color: var(--orange, #FFB86B); }
-.alerte {
-  display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 14px;
-  border: 1px solid var(--orange, #FFB86B); font-size: 14px; line-height: 1.4;
-}
-.alerte strong { color: var(--orange, #FFB86B); }
-.alerte .btn-lien { min-height: 32px; padding: 0; white-space: nowrap; }
-.suite { min-height: 60px; }
+/* Tuiles (Ma séance, composition, choix du suivant) */
 .tuiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .tuile {
   position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left;
@@ -437,135 +250,76 @@ button.conseillee { width: 100%; font-family: inherit; }
 .tuile.entamee .badge { color: var(--texte); }
 .tuile .gene-tuile { font-size: 11px; font-weight: 700; color: var(--orange, #FFB86B); }
 .tuile.ajout { align-items: center; justify-content: center; border-style: dashed; border-color: var(--accent); gap: 10px; }
-.ligne-recup { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--bord); }
-.ligne-recup .stepper .val { min-width: 60px; font-size: 18px; }
 
-.tuile-compo { position: relative; display: flex; }
-.tuile-compo .tuile { flex: 1; padding-top: 12px; }
-.tuile-compo .raison { font-size: 11px; color: var(--accent); line-height: 1.3; }
-.tuile-compo .btn-retirer { position: absolute; top: 6px; right: 6px; }
-
-/* ---------- 0.6 : accueil « Ma semaine », pastilles, exercice compact ---------- */
-.pastille {
-  width: 46px; height: 46px; flex-shrink: 0; border-radius: 13px;
-  background: var(--accent); color: var(--fond);
-  display: flex; align-items: center; justify-content: center;
-}
-.entete { align-items: center; }
-.entete > div { gap: 2px; }
-/* Exercice : disposition compacte */
-.exo-tete { display: flex; align-items: center; gap: 12px; }
-.exo-tete .dessin { width: 84px; height: 84px; flex-shrink: 0; border-radius: 14px; background: var(--carte2); display: flex; align-items: center; justify-content: center; }
-.exo-tete .texte { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.exo-tete h1 { font-size: 22px; line-height: 1.15; }
-.exo-tete .petit { line-height: 1.35; }
-.lien-note { align-self: flex-start; min-height: 32px; padding: 0; color: var(--doux); text-align: left; font-size: 13px; }
-.lien-note.remplie { color: var(--accent); }
-.saisie { border: 2px solid var(--accent); border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
-.saisie .trait { height: 1px; background: var(--bord); }
-.reglage { display: flex; align-items: center; gap: 10px; min-height: 56px; }
-.reglage button { width: 56px; height: 56px; flex-shrink: 0; border-radius: 16px; border: none; background: var(--carte2); font-size: 26px; font-weight: 600; }
-.reglage .centre { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
-.reglage .valeur { font-family: var(--titre); font-size: 40px; font-weight: 700; line-height: 1; }
-.reglage .valeur.petit-texte { font-size: 26px; }
-.reglage .petit { font-size: 12px; }
-.cases-series { display: grid; gap: 8px; text-align: center; }
-.cases-series > div { border: 1px solid var(--bord); border-radius: 12px; padding: 8px 2px; display: flex; flex-direction: column; gap: 2px; color: var(--doux); }
-.cases-series span { font-size: 12px; }
-.cases-series strong { font-size: 13px; font-weight: 600; }
-.cases-series .faite { background: var(--carte); border-color: var(--carte); }
-.cases-series .faite strong { color: var(--texte); font-weight: 700; }
-.cases-series .encours { border: 2px solid var(--accent); padding: 7px 1px; }
-.cases-series .encours span { color: var(--accent); font-weight: 700; }
-.cases-series .encours strong { color: var(--texte); }
-.liens-series { gap: 18px; }
-.liens-series button:disabled { opacity: .35; }
-/* ---------- Classes utilitaires ----------
-   Petits réglages ponctuels (espacement, taille de texte…) utilisés dans les écrans.
-   Nom = u-<réglage>-<valeur>. Le !important garantit qu'elles passent après les règles du composant. */
-.u-aff-flex { display: flex !important; }
-.u-aligne-center { text-align: center !important; }
-.u-aligne-left { text-align: left !important; }
-.u-bord-none { border: none !important; }
-.u-c-accent { color: var(--accent) !important; }
-.u-c-doux { color: var(--doux) !important; }
-.u-c-texte { color: var(--texte) !important; }
-.u-cbord-accent { border-color: var(--accent) !important; }
-.u-cursor-pointer { cursor: pointer !important; }
-.u-ecart-0 { gap: 0 !important; }
-.u-ecart-10 { gap: 10px !important; }
-.u-ecart-12 { gap: 12px !important; }
-.u-ecart-14 { gap: 14px !important; }
-.u-ecart-2 { gap: 2px !important; }
-.u-ecart-22 { gap: 22px !important; }
-.u-ecart-3 { gap: 3px !important; }
-.u-ecart-4 { gap: 4px !important; }
-.u-ecart-6 { gap: 6px !important; }
-.u-ecart-8 { gap: 8px !important; }
-.u-flex-1 { flex: 1 !important; }
-.u-fond-transparent { background: transparent !important; }
-.u-gras-500 { font-weight: 500 !important; }
-.u-gras-600 { font-weight: 600 !important; }
-.u-gras-700 { font-weight: 700 !important; }
-.u-h-60 { height: 60px !important; }
-.u-h-64 { height: 64px !important; }
-.u-h-88 { height: 88px !important; }
-.u-hmin-0 { min-height: 0 !important; }
-.u-hmin-52 { min-height: 52px !important; }
-.u-hmin-56 { min-height: 56px !important; }
-.u-hmin-58 { min-height: 58px !important; }
-.u-hmin-60 { min-height: 60px !important; }
-.u-hmin-64 { min-height: 64px !important; }
-.u-hmin-72 { min-height: 72px !important; }
-.u-interligne-1-45 { line-height: 1.45 !important; }
-.u-interligne-1-5 { line-height: 1.5 !important; }
-.u-items-baseline { align-items: baseline !important; }
-.u-items-center { align-items: center !important; }
-.u-items-flex-end { align-items: flex-end !important; }
-.u-justifie-center { justify-content: center !important; }
-.u-justifie-space-between { justify-content: space-between !important; }
-.u-l-100 { width: 100% !important; }
-.u-l-88 { width: 88px !important; }
-.u-l-auto { width: auto !important; }
-.u-lmin-40 { min-width: 40px !important; }
-.u-md-48 { margin-right: 48px !important; }
-.u-mh-4 { margin-top: 4px !important; }
-.u-opacite-1 { opacity: 1 !important; }
-.u-opacite-85 { opacity: .85 !important; }
-.u-pad-0 { padding: 0 !important; }
-.u-pad-0-16 { padding: 0 16px !important; }
-.u-pad-12 { padding: 12px !important; }
-.u-pad-16 { padding: 16px !important; }
-.u-pad-18 { padding: 18px !important; }
-.u-pad-20 { padding: 20px !important; }
-.u-pad-4-0 { padding: 4px 0 !important; }
-.u-pad-4-14 { padding: 4px 14px !important; }
-.u-rayon-18 { border-radius: 18px !important; }
-.u-t-11 { font-size: 11px !important; }
-.u-t-12 { font-size: 12px !important; }
-.u-t-13 { font-size: 13px !important; }
-.u-t-14 { font-size: 14px !important; }
-.u-t-15 { font-size: 15px !important; }
-.u-t-16 { font-size: 16px !important; }
-.u-t-17 { font-size: 17px !important; }
-.u-t-20 { font-size: 20px !important; }
-.u-t-22 { font-size: 22px !important; }
-.u-t-24 { font-size: 24px !important; }
-.u-t-26 { font-size: 26px !important; }
-.u-t-28 { font-size: 28px !important; }
-.u-t-30 { font-size: 30px !important; }
-/* Tuiles de composition : le badge laisse la place à la croix, la raison tient sur 3 lignes. */
-.tuile-compo .badge { padding-right: 44px; }
-.tuile-compo .raison { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-
-/* ---------- 0.8 : accueil en tuiles, planning, circuits, couleurs ---------- */
-.u-h-52 { height: 52px !important; }
-.pastille-appli { background: var(--hyrox); color: #0E1013; }
-.btn-mini {
-  width: 36px; height: 36px; flex-shrink: 0; border-radius: 10px; border: 1px solid var(--bord);
-  background: var(--carte); color: var(--texte); display: flex; align-items: center; justify-content: center; padding: 0;
+/* Barre du bas qui reste visible (bouton Démarrer…) */
+.barre-action {
+  position: sticky; bottom: 0; z-index: 4;
+  margin: 0 -20px -24px; padding: 12px 20px calc(env(safe-area-inset-bottom) + 16px);
+  background: linear-gradient(to bottom, rgba(14, 16, 19, 0), var(--fond) 22%);
 }
 
+/* Schémas : ce fond sert à détourer le bras qui passe devant le buste (voir aussi .mini-dessin). */
+.dessin { --fond-dessin: var(--carte2); }
+
+/* ---------- 3. Fenêtres et messages ---------- */
+.voile {
+  position: fixed; inset: 0; z-index: 20;
+  background: rgba(0, 0, 0, .6);
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.feuille {
+  width: 100%; max-width: 520px; max-height: 88dvh; overflow-y: auto;
+  background: var(--carte); border-top-left-radius: 22px; border-top-right-radius: 22px;
+  padding: 20px 20px calc(env(safe-area-inset-bottom) + 20px);
+  display: flex; flex-direction: column; gap: 14px;
+}
+/* Dans une fenêtre qui défile, rien ne doit se tasser (champ de recherche, boutons). */
+.feuille > * { flex-shrink: 0; }
+.saisie-nombre {
+  display: flex; align-items: center; justify-content: center; gap: 8px; height: 80px;
+  border-radius: 16px; border: 2px solid var(--accent); background: var(--fond); padding: 0 16px;
+}
+.saisie-nombre input {
+  width: 100%; min-width: 0; text-align: center; background: transparent; border: none; outline: none;
+  color: var(--texte); font-family: var(--titre); font-size: 44px; font-weight: 700;
+}
+.saisie-nombre span { font-size: 20px; font-weight: 600; color: var(--doux); }
+
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  top: calc(env(safe-area-inset-top) + 12px); z-index: 30;
+  background: var(--texte); color: var(--fond);
+  padding: 12px 16px; border-radius: 12px; font-size: 14px; font-weight: 600;
+  max-width: calc(100% - 40px); text-align: center;
+}
+
+/* Clignotement doux (fin de récup, fin d'étape) */
+.flash {
+  position: fixed; inset: 0; pointer-events: none; z-index: 50;
+  background: var(--accent); opacity: 0;
+  animation: flash 2.4s ease-in-out 1;
+}
+@keyframes flash {
+  0%, 33%, 66%, 100% { opacity: 0; }
+  16%, 50%, 83% { opacity: .22; }
+}
+
+/* ---------- 4. Thèmes : mêmes composants, couleurs de l'univers ---------- */
+.theme-haltero {
+  --accent: #FF8A5B; --accent-doux: #FFB08F;
+  --fond: #120E0C; --carte: #1E1612; --carte2: #2A1C16; --bord: #3A2419;
+  --doux: #C9B3A8; --gris: #6A4A3C;
+  background: var(--fond);
+}
+.theme-hyrox {
+  --accent: var(--hyrox); --accent-doux: #FFF27A;
+  --fond: #11100B; --carte: #1C1A12; --carte2: #27251A; --bord: #36321F;
+  --doux: #B8B29B; --gris: #5F5A43;
+  background: var(--fond);
+}
+.theme-hyrox .barre-action { background: linear-gradient(to bottom, rgba(17, 16, 11, 0), var(--fond) 22%); }
+
+/* ---------- 5. Accueil et planning ---------- */
 /* Semaine : faite = rond plein, prévue = cercle, pas faite = pointillé */
 .nav-semaine { gap: 8px; }
 .semaine { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
@@ -603,17 +357,11 @@ button.conseillee { width: 100%; font-family: inherit; }
 .en-cours .petit { color: #3A3F47; }
 .en-cours button { height: 48px; padding: 0 18px; border-radius: 14px; border: none; background: #0E1013; color: var(--texte); font-weight: 700; font-size: 15px; }
 .aujourdhui .label { color: var(--doux); }
-.etiquette {
-  flex-shrink: 0; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
-  padding: 4px 7px; border-radius: 7px; color: #0E1013;
-}
-.etiquette.muscu { background: var(--muscu); }
-.etiquette.hyrox { background: var(--hyrox); }
 .btn-demarrer { height: 44px; padding: 0 16px; border-radius: 12px; border: none; font-weight: 700; font-size: 14px; color: #0E1013; }
 .btn-demarrer.muscu { background: var(--muscu); }
 .btn-demarrer.hyrox { background: var(--hyrox); }
 
-/* Grille de l'accueil (maquette 3) */
+/* Grille des séances */
 .grille-accueil { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .tuile-a {
   display: flex; flex-direction: column; justify-content: space-between; gap: 8px; text-align: left;
@@ -639,14 +387,11 @@ button.conseillee { width: 100%; font-family: inherit; }
   display: flex; align-items: center; gap: 10px; width: 100%; height: 54px; padding: 0 16px;
   border-radius: 14px; background: var(--carte); border: 1px solid #3A3F47; font-size: 15px; font-weight: 600; text-align: left;
 }
+.rappel-sauvegarde { display: flex; align-items: center; gap: 10px; }
+.rappel-sauvegarde > span { flex: 1; }
+.rappel-sauvegarde button { width: auto; height: 44px; padding: 0 14px; border-color: var(--accent); color: var(--accent); }
 
-/* Séance en cours : bouton « Terminer » visible en haut */
-.btn-terminer {
-  height: 44px; padding: 0 12px; flex-shrink: 0; border-radius: 12px;
-  background: transparent; border: 1.5px solid var(--accent); color: var(--accent); font-size: 14px; font-weight: 700;
-}
-
-/* Fenêtre d'un jour, planning */
+/* Fenêtre d'un jour, « Mes séances », semaine type */
 .prevu.pas-faite { border-style: dashed; }
 .boutons-prevu { display: flex; gap: 8px; }
 .boutons-prevu .btn-secondaire { flex: 1; height: 44px; font-size: 14px; padding: 0 6px; }
@@ -667,9 +412,178 @@ button.conseillee { width: 100%; font-family: inherit; }
 .puce-prevue.hyrox { background: var(--hyrox); }
 .puce-prevue button { width: 30px; height: 30px; border: none; background: transparent; color: #0E1013; display: flex; align-items: center; justify-content: center; padding: 0; }
 .btn-icone.petit-plus { width: 40px; height: 40px; }
-.segment-court { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 150px; flex-shrink: 0; }
-.segment-court button { height: 38px; font-size: 13px; }
 
+/* ---------- 6. Composer une séance, séance personnalisée ---------- */
+.raison { font-size: 12px; color: var(--accent); line-height: 1.35; }
+.tuile-compo { position: relative; display: flex; }
+.tuile-compo .tuile { flex: 1; padding-top: 12px; }
+/* Le badge laisse la place à la croix, la raison tient sur 3 lignes. */
+.tuile-compo .badge { padding-right: 44px; }
+.tuile-compo .raison {
+  font-size: 11px; color: var(--accent); line-height: 1.3;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.tuile-compo .btn-retirer { position: absolute; top: 6px; right: 6px; }
+.ligne-coche {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; text-align: left;
+  background: var(--carte); border: 1px solid var(--bord); border-radius: 14px; padding: 8px 14px 8px 10px;
+}
+.ligne-coche .coche {
+  width: 24px; height: 24px; flex-shrink: 0; border-radius: 7px; border: 2px solid var(--gris);
+  display: flex; align-items: center; justify-content: center; color: var(--fond);
+}
+.ligne-coche .txt { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.ligne-coche .nom { font-size: 15px; font-weight: 600; }
+.ligne-coche .ordre { font-size: 14px; font-weight: 700; color: var(--accent); min-width: 18px; text-align: right; }
+.ligne-coche.on { border: 2px solid var(--accent); }
+.ligne-coche.on .coche { background: var(--accent); border-color: var(--accent); }
+.ligne-coche.h { background: #1E1612; border-color: #3A2419; }
+.ligne-coche.h .petit { color: #C9B3A8; }
+.ligne-coche.h.on { border-color: #FF8A5B; }
+.ligne-coche.h.on .coche { background: #FF8A5B; border-color: #FF8A5B; }
+.ligne-coche.h .ordre { color: #FF8A5B; }
+
+/* ---------- 7. Séance de musculation ---------- */
+/* Haut de l'écran : avancement et « Terminer » */
+.barres { display: grid; gap: 4px; }
+.barres div { height: 4px; border-radius: 2px; background: var(--bord); }
+.barres div.fait { background: var(--accent); }
+.btn-terminer {
+  height: 44px; padding: 0 12px; flex-shrink: 0; border-radius: 12px;
+  background: transparent; border: 1.5px solid var(--accent); color: var(--accent); font-size: 14px; font-weight: 700;
+}
+
+/* Exercice : schéma, réglages perso, rappel de gêne */
+.exo-tete { display: flex; align-items: center; gap: 12px; }
+.exo-tete .dessin { width: 84px; height: 84px; flex-shrink: 0; border-radius: 14px; background: var(--carte2); display: flex; align-items: center; justify-content: center; }
+.exo-tete .texte { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.exo-tete h1 { font-size: 22px; line-height: 1.15; }
+.exo-tete .petit { line-height: 1.35; }
+.lien-note { align-self: flex-start; min-height: 32px; padding: 0; color: var(--doux); text-align: left; font-size: 13px; }
+.lien-note.remplie { color: var(--accent); }
+.note { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; min-height: 52px; }
+.texte-note { font-size: 15px; font-weight: 600; line-height: 1.35; white-space: pre-wrap; }
+.alerte {
+  display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 14px;
+  border: 1px solid var(--orange, #FFB86B); font-size: 14px; line-height: 1.4;
+}
+.alerte strong { color: var(--orange, #FFB86B); }
+.alerte .btn-lien { min-height: 32px; padding: 0; white-space: nowrap; }
+
+/* Exercice : poids et répétitions, cases des séries */
+.saisie { border: 2px solid var(--accent); border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.saisie .trait { height: 1px; background: var(--bord); }
+.reglage { display: flex; align-items: center; gap: 10px; min-height: 56px; }
+.reglage button { width: 56px; height: 56px; flex-shrink: 0; border-radius: 16px; border: none; background: var(--carte2); font-size: 26px; font-weight: 600; }
+.reglage .centre { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.reglage .valeur { font-family: var(--titre); font-size: 40px; font-weight: 700; line-height: 1; }
+.reglage .valeur.petit-texte { font-size: 26px; }
+.reglage .petit { font-size: 12px; }
+.cases-series { display: grid; gap: 8px; text-align: center; }
+.cases-series > div { border: 1px solid var(--bord); border-radius: 12px; padding: 8px 2px; display: flex; flex-direction: column; gap: 2px; color: var(--doux); }
+.cases-series span { font-size: 12px; }
+.cases-series strong { font-size: 13px; font-weight: 600; }
+.cases-series .faite { background: var(--carte); border-color: var(--carte); }
+.cases-series .faite strong { color: var(--texte); font-weight: 700; }
+.cases-series .encours { border: 2px solid var(--accent); padding: 7px 1px; }
+.cases-series .encours span { color: var(--accent); font-weight: 700; }
+.cases-series .encours strong { color: var(--texte); }
+.liens-series { gap: 18px; }
+.liens-series button:disabled { opacity: .35; }
+.btn-machine {
+  height: 46px; border-radius: 14px; background: transparent; border: 1px dashed var(--gris);
+  color: var(--texte); font-size: 14px; font-weight: 600;
+}
+
+/* Haltérophilie : série par série, réussi / raté */
+.illu { display: flex; gap: 12px; }
+.illu .dessin {
+  width: 112px; height: 112px; flex-shrink: 0; border-radius: 12px;
+  background: var(--carte2); display: flex; align-items: center; justify-content: center;
+}
+.illu .texte { display: flex; flex-direction: column; gap: 6px; justify-content: center; font-size: 14px; line-height: 1.4; }
+.serie {
+  display: flex; align-items: center; gap: 12px;
+  height: 48px; padding: 0 14px; border-radius: 12px;
+}
+.serie.faite { background: var(--carte); }
+.serie.avenir { border: 1px solid var(--bord); color: var(--doux); }
+.serie.active { height: 60px; padding: 0 8px 0 14px; background: var(--carte); border: 2px solid var(--accent); }
+.serie .titre { flex: 1; font-size: 15px; font-weight: 600; }
+.serie.active .titre { font-weight: 700; }
+.rond { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--gris); }
+.lien-chiffre { background: transparent; border: none; padding: 0; text-align: left; line-height: 1; }
+.choix-reps { display: grid; gap: 10px; }
+.choix-reps button {
+  height: 60px; border-radius: 16px; border: 1px solid var(--bord); background: var(--carte);
+  font-size: 18px; font-weight: 700;
+}
+.choix-reps button.on { background: var(--accent); border-color: var(--accent); color: var(--fond); }
+
+/* Récupération : minuteur, ressenti, conseils, gêne */
+.minuteur { align-self: center; position: relative; width: 240px; height: 240px; }
+.minuteur .centre {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+}
+.minuteur .temps { font-family: var(--titre); font-size: 64px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.anneau { transition: stroke-dasharray .25s linear; }
+.choix-ressenti button {
+  height: 48px; border-radius: 12px;
+  background: var(--carte2); border: 1px solid var(--bord);
+  font-size: 15px; font-weight: 600;
+}
+.choix-ressenti button.on { background: var(--accent); border-color: var(--accent); color: var(--fond); font-weight: 700; }
+.a-eviter { font-size: 14px; line-height: 1.45; padding: 10px 12px; border-radius: 12px; background: var(--carte2); }
+.a-eviter strong { color: var(--orange, #FFB86B); }
+.lien-gene { align-self: flex-start; min-height: 32px; padding: 0; color: var(--doux); font-size: 13px; }
+.lien-gene.notee { color: var(--orange, #FFB86B); }
+.suite { min-height: 60px; }
+/* Choix du suivant (fin d'exercice) */
+.tuile-suivant .dessin-tuile { width: 60px; height: 60px; }
+.tuile-suivant.choisi { border: 2px solid var(--accent); padding: 11px; }
+.tuile-suivant.choisi .badge { align-self: flex-start; padding: 3px 8px; border-radius: 7px; background: var(--accent); color: #0E1013; }
+
+/* Fin de séance : chiffres clés */
+.case { display: flex; flex-direction: column; gap: 4px; text-align: left; }
+button.case { background: var(--carte); border: 1px solid var(--bord); border-radius: 16px; padding: 14px 16px; }
+.liste-perf { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.liste-perf div { display: flex; justify-content: space-between; gap: 12px; }
+
+/* ---------- 8. Hyrox et circuits ---------- */
+.segments { display: grid; gap: 4px; }
+.segments div { height: 6px; border-radius: 3px; background: var(--bord); }
+.segments div.on { background: var(--accent); }
+.barres-h { display: flex; gap: 4px; }
+.barres-h div { height: 4px; border-radius: 2px; background: var(--bord); }
+.barres-h div.fait { background: var(--accent); }
+.barres-h div.encours { background: #6B6020; }
+.rond-h {
+  width: 26px; height: 26px; flex-shrink: 0; border-radius: 50%; border: 2px solid var(--gris);
+  display: flex; align-items: center; justify-content: center;
+}
+.rond-h.fait { background: var(--accent); border-color: var(--accent); }
+.rond-h.fait svg { width: 16px; height: 16px; }
+.etape {
+  display: flex; align-items: center; gap: 12px; min-height: 56px;
+  padding: 8px 12px; border-radius: 12px; background: var(--carte); border: 1px solid var(--bord);
+}
+.etape .txt { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.etape .nom { font-size: 15px; font-weight: 600; }
+.etape.faite { opacity: .7; }
+.etape.avenir { background: transparent; }
+.etape.active { border: 2px solid var(--accent); padding: 12px; }
+.etape .mini-dessin { display: flex; }
+.temps-h { font-family: var(--titre); font-size: 64px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+/* Profil : repères d'allure */
+.repere { display: flex; align-items: center; gap: 10px; min-height: 52px; border-bottom: 1px solid var(--bord); }
+.repere:last-child { border-bottom: none; }
+.repere .lib { flex: 1; font-size: 15px; }
+.repere input {
+  width: 84px; height: 40px; border-radius: 10px; border: 1px solid var(--bord); background: var(--carte2);
+  text-align: center; font-size: 16px; font-weight: 700;
+}
+.repere .al { width: 92px; text-align: right; font-size: 12px; }
 /* Circuit libre */
 .etape-circuit { display: flex; align-items: center; gap: 8px; }
 .etape-circuit .corps {
@@ -686,38 +600,120 @@ button.conseillee { width: 100%; font-family: inherit; }
   display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 10px; text-align: left;
   border-radius: 14px; background: var(--carte2); border: 1px solid var(--bord); font-size: 14px; font-weight: 600; line-height: 1.2;
 }
-.stepper .val.val-large { min-width: 96px; }
-/* Dans une fenêtre qui défile, rien ne doit se tasser (champ de recherche, boutons). */
-.feuille > * { flex-shrink: 0; }
 
-/* ---------- 0.9 : poids à taper, choix du suivant ---------- */
-/* Valeur touchable : soulignée en pointillé, avec un petit crayon */
+/* ---------- 9. Progression, records, carte des muscles, réglages ---------- */
+.graph { display: grid; gap: 10px; align-items: end; height: 150px; }
+.graph .col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%; }
+.graph .barre { width: 100%; border-radius: 8px; background: var(--gris); }
+.graph .col.der .barre { background: var(--accent); }
+.graph .col.der .v { color: var(--accent); font-weight: 700; }
+.graph .v { font-size: 13px; font-weight: 600; }
+.dates { display: grid; gap: 10px; font-size: 11px; color: var(--doux); text-align: center; }
+.hausse { color: #7FD88F; }
+.stable { color: var(--orange); }
+.baisse { color: #FF8A80; }
+.carte-muscles { display: flex; justify-content: space-around; }
+.legende-muscles { display: flex; justify-content: center; gap: 16px; }
+.legende-muscles i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--muscle); margin-right: 6px; }
+.n1 { opacity: .38; } .n2 { opacity: .68; } .n3 { opacity: 1; }
+.ligne-muscle { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.ligne-muscle .nom { width: 92px; }
+.ligne-muscle .jauge { flex: 1; height: 8px; border-radius: 4px; background: var(--bord); overflow: hidden; }
+.ligne-muscle .jauge span { display: block; height: 8px; border-radius: 4px; background: var(--muscle); }
+.ligne-muscle .petit { width: 62px; text-align: right; }
+.liste-records { padding: 4px 14px; }
+.ligne-record { display: flex; align-items: center; gap: 10px; min-height: 54px; border-bottom: 1px solid var(--bord); }
+.ligne-record:last-child { border-bottom: none; }
+.ligne-record .nom { font-size: 15px; font-weight: 600; }
+.ligne-record .valeur { font-family: var(--titre); font-size: 18px; font-weight: 700; white-space: nowrap; }
+.ligne-recup { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--bord); }
+.ligne-recup .stepper .val { min-width: 60px; font-size: 18px; }
+
+/* ---------- 9 bis. Valeur à taper au clavier ----------
+   Soulignée en pointillé, avec un petit crayon. Placée après les composants qu'elle habille
+   (.lien-chiffre, .stepper .val…) pour que son style l'emporte. */
 .valeur-saisie {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   background: transparent; border: none; padding: 0 0 1px; color: inherit; font: inherit;
   border-bottom: 2px dashed var(--gris); min-height: 44px; cursor: pointer;
 }
 .valeur-saisie .crayon { color: var(--doux); flex-shrink: 0; }
-.reglage .valeur.valeur-saisie { font-family: var(--titre); }
 .val.val-saisie {
   background: transparent; border: none; border-bottom: 2px dashed var(--gris); color: inherit; font: inherit;
   font-weight: 700; padding: 0 2px; min-height: 44px; cursor: pointer;
 }
-.saisie-nombre {
-  display: flex; align-items: center; justify-content: center; gap: 8px; height: 80px;
-  border-radius: 16px; border: 2px solid var(--accent); background: var(--fond); padding: 0 16px;
-}
-.saisie-nombre input {
-  width: 100%; min-width: 0; text-align: center; background: transparent; border: none; outline: none;
-  color: var(--texte); font-family: var(--titre); font-size: 44px; font-weight: 700;
-}
-.saisie-nombre span { font-size: 20px; font-weight: 600; color: var(--doux); }
-/* Choix du suivant (fin d'exercice) */
-.tuile-suivant .dessin-tuile { width: 60px; height: 60px; }
-.tuile-suivant.choisi { border: 2px solid var(--accent); padding: 11px; }
-.tuile-suivant.choisi .badge { align-self: flex-start; padding: 3px 8px; border-radius: 7px; background: var(--accent); color: #0E1013; }
-.btn-machine {
-  height: 46px; border-radius: 14px; background: transparent; border: 1px dashed var(--gris);
-  color: var(--texte); font-size: 14px; font-weight: 600;
-}
+
+.reglage .valeur.valeur-saisie { font-family: var(--titre); }
 .lien-chiffre.valeur-saisie { align-self: flex-start; }
+
+/* ---------- 10. Classes utilitaires ----------
+   Petits réglages ponctuels (espacement, taille de texte…) utilisés dans les écrans.
+   Nom = u-<réglage>-<valeur>. Le !important garantit qu'elles passent après les règles du composant. */
+.u-aff-flex { display: flex !important; }
+.u-aligne-center { text-align: center !important; }
+.u-aligne-left { text-align: left !important; }
+.u-bord-none { border: none !important; }
+.u-c-accent { color: var(--accent) !important; }
+.u-c-texte { color: var(--texte) !important; }
+.u-cbord-accent { border-color: var(--accent) !important; }
+.u-cursor-pointer { cursor: pointer !important; }
+.u-ecart-0 { gap: 0 !important; }
+.u-ecart-2 { gap: 2px !important; }
+.u-ecart-3 { gap: 3px !important; }
+.u-ecart-4 { gap: 4px !important; }
+.u-ecart-6 { gap: 6px !important; }
+.u-ecart-8 { gap: 8px !important; }
+.u-ecart-10 { gap: 10px !important; }
+.u-ecart-12 { gap: 12px !important; }
+.u-ecart-14 { gap: 14px !important; }
+.u-ecart-18 { gap: 18px !important; }
+.u-flex-1 { flex: 1 !important; }
+.u-gras-500 { font-weight: 500 !important; }
+.u-gras-600 { font-weight: 600 !important; }
+.u-gras-700 { font-weight: 700 !important; }
+.u-h-52 { height: 52px !important; }
+.u-h-60 { height: 60px !important; }
+.u-h-64 { height: 64px !important; }
+.u-h-88 { height: 88px !important; }
+.u-hmin-0 { min-height: 0 !important; }
+.u-hmin-52 { min-height: 52px !important; }
+.u-hmin-54 { min-height: 54px !important; }
+.u-hmin-56 { min-height: 56px !important; }
+.u-hmin-58 { min-height: 58px !important; }
+.u-hmin-60 { min-height: 60px !important; }
+.u-hmin-64 { min-height: 64px !important; }
+.u-hmin-72 { min-height: 72px !important; }
+.u-interligne-1-45 { line-height: 1.45 !important; }
+.u-interligne-1-5 { line-height: 1.5 !important; }
+.u-items-baseline { align-items: baseline !important; }
+.u-items-center { align-items: center !important; }
+.u-items-flex-end { align-items: flex-end !important; }
+.u-justifie-center { justify-content: center !important; }
+.u-justifie-space-between { justify-content: space-between !important; }
+.u-l-100 { width: 100% !important; }
+.u-l-88 { width: 88px !important; }
+.u-l-auto { width: auto !important; }
+.u-lmin-40 { min-width: 40px !important; }
+.u-md-48 { margin-right: 48px !important; }
+.u-opacite-85 { opacity: .85 !important; }
+.u-pad-0 { padding: 0 !important; }
+.u-pad-0-16 { padding: 0 16px !important; }
+.u-pad-12 { padding: 12px !important; }
+.u-pad-16 { padding: 16px !important; }
+.u-pad-18 { padding: 18px !important; }
+.u-pad-20 { padding: 20px !important; }
+.u-pad-4-0 { padding: 4px 0 !important; }
+.u-pad-4-14 { padding: 4px 14px !important; }
+.u-rayon-18 { border-radius: 18px !important; }
+.u-t-11 { font-size: 11px !important; }
+.u-t-12 { font-size: 12px !important; }
+.u-t-13 { font-size: 13px !important; }
+.u-t-14 { font-size: 14px !important; }
+.u-t-15 { font-size: 15px !important; }
+.u-t-16 { font-size: 16px !important; }
+.u-t-17 { font-size: 17px !important; }
+.u-t-20 { font-size: 20px !important; }
+.u-t-22 { font-size: 22px !important; }
+.u-t-24 { font-size: 24px !important; }
+.u-t-26 { font-size: 26px !important; }
+.u-t-28 { font-size: 28px !important; }

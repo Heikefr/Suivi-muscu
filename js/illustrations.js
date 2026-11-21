@@ -18,6 +18,8 @@
 // Par défaut le personnage de profil regarde vers la droite.
 // =====================================================================
 
+import { esc } from './outils.js';
+
 // ---------- Couleurs ----------
 const C = 'var(--texte)'; // corps
 const C2 = 'var(--doux)'; // bras et jambe du côté éloigné (un peu plus sombres)
@@ -38,7 +40,6 @@ const pt = ([x, y]) => `${n1(x)} ${n1(y)}`;
 /** Point situé à `long` de `o` dans la direction `angle`. */
 const vers = ([x, y], angle, long) => [x + Math.cos(rad(angle)) * long, y + Math.sin(rad(angle)) * long];
 const moins = (a, b) => [a[0] - b[0], a[1] - b[1]];
-const vectoriel = (a, b) => a[0] * b[1] - a[1] * b[0];
 const scalaire = (a, b) => a[0] * b[0] + a[1] * b[1];
 
 // ---------- Briques de dessin ----------
@@ -261,9 +262,6 @@ const haltere = (c) => rond(c, 6, `fill="${F}" stroke="${A}" stroke-width="3.6"`
 const haltereFace = ([x, y], vertical = false) => (vertical
   ? trait([[x, y - 7], [x, y + 7]], A, 3) + trait([[x - 4, y - 7], [x + 4, y - 7]], A, 4.5) + trait([[x - 4, y + 7], [x + 4, y + 7]], A, 4.5)
   : trait([[x - 7, y], [x + 7, y]], A, 3) + trait([[x - 7, y - 4], [x - 7, y + 4]], A, 4.5) + trait([[x + 7, y - 4], [x + 7, y + 4]], A, 4.5));
-/** Barre chargée vue de face. */
-const barreFace = (x1, x2, y) => trait([[x1, y], [x2, y]], A, 3.2)
-  + trait([[x1 + 5, y - 9], [x1 + 5, y + 9]], A, 5) + trait([[x2 - 5, y - 9], [x2 - 5, y + 9]], A, 5);
 /** Poignée ou coussin mobile : trait de la couleur du thème. */
 const mobile = (a, b, ep = 4.5) => trait([a, b], A, ep);
 /** Kettlebell. */
@@ -707,13 +705,10 @@ schema('h-emom', () => rond([80, 88], 50, `stroke="${C}" stroke-width="5"`) + tr
 export function illustration(dessin, nom, taille = 96) {
   let contenu = DESSINS[dessin] || '';
   if (taille < 60) contenu = contenu.replace(/<g class="dt">.*?<\/g>/g, '');
-  return `<svg role="img" aria-label="Schéma : ${nom}" width="${taille}" height="${taille}" viewBox="0 0 160 160" fill="none" stroke-linecap="round" stroke-linejoin="round">${contenu}</svg>`;
+  return `<svg role="img" aria-label="Schéma : ${esc(nom)}" width="${taille}" height="${taille}" viewBox="0 0 160 160" fill="none" stroke-linecap="round" stroke-linejoin="round">${contenu}</svg>`;
 }
 
 /** Vrai si un schéma existe pour cet identifiant (utilisé par les tests). */
 export function dessinExiste(dessin) {
   return Boolean(DESSINS[dessin]);
 }
-
-/** Liste des identifiants de schémas (pour la planche de contrôle). */
-export const LISTE_DESSINS = Object.keys(DESSINS);

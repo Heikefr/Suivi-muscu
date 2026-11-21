@@ -9,7 +9,7 @@
 // =====================================================================
 
 import { ICONES } from '../commun.js';
-import { composer } from '../composition.js';
+import { composer } from '../moteur/composition.js';
 import { d, enregistrer, toast, ui } from '../etat.js';
 import { seance } from '../metier/donnees.js';
 import { dureeCircuit } from '../metier/hyrox.js';
@@ -22,7 +22,7 @@ import { demarrerPerso } from './composition.js';
 import { lancerCircuit, ouvrirCircuit } from './circuit.js';
 import { resumeHyrox } from './hyrox.js';
 
-export const NOMS_JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+const NOMS_JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 
 /** Nom lisible d'une séance prévue. */
 export function nomCle(cle) {
@@ -65,11 +65,11 @@ function titreJour(date) {
 // ---------- Fenêtres ----------
 
 /** Fenêtre d'un jour : ce qui a été fait, ce qui est prévu. */
-export function fenetreJour(m) {
+function fenetreJour(m) {
   const auj = aujourdhui();
   const lundi = lundiDe(m.date);
   const { faites, prevus } = etatSemaine(d, lundi, auj)[m.date];
-  const lignesFaites = faites.map((s) => `<button class="choix" data-action="voir-seance" data-id="${esc(s.id)}" data-jour="${m.date}" style="min-height:58px">
+  const lignesFaites = faites.map((s) => `<button class="choix u-hmin-58" data-action="voir-seance" data-id="${esc(s.id)}" data-jour="${m.date}">
       <span><span class="nom u-t-15">${esc(s.nom || s.seance)}</span><span class="petit">${s.hyrox ? `Hyrox · ${mmss(s.hyrox.total)}` : `${s.exercices.length} exercice${s.exercices.length > 1 ? 's' : ''} · ${Math.max(1, Math.round(((s.fin || 0) - (s.debut || 0)) / 60000))} min`}</span></span>
       ${ICONES.suite}</button>`).join('');
   const aVenir = prevus.filter((p) => p.statut !== 'faite');
@@ -101,9 +101,9 @@ export function fenetreJour(m) {
 }
 
 /** Choix d'une séance à planifier : pour une date (m.date) ou un jour de la semaine type (m.jourType). */
-export function fenetrePlanifier(m) {
+function fenetrePlanifier(m) {
   const titre = m.date ? titreJour(m.date) : `${NOMS_JOURS[m.jourType]}s`;
-  const ligne = (o) => `<button class="choix" data-action="planifier-ok" data-cle="${esc(o.cle)}" style="min-height:58px">
+  const ligne = (o) => `<button class="choix u-hmin-58" data-action="planifier-ok" data-cle="${esc(o.cle)}">
       ${etiquette(o.cle)}<span><span class="nom u-t-15">${esc(o.nom)}</span><span class="petit">${esc(o.sous)}</span></span>${ICONES.plus}</button>`;
   const opts = optionsPlanif();
   return `<div class="label petit">${esc(titre)}</div><h2>Planifier une séance</h2>
@@ -113,20 +113,20 @@ export function fenetrePlanifier(m) {
 }
 
 /** Choix du nouveau jour d'une séance prévue : aujourd'hui et les 7 jours suivants. */
-export function fenetreDecaler(m) {
+function fenetreDecaler(m) {
   const auj = aujourdhui();
   const jours = Array.from({ length: 8 }, (_, i) => ajouterJours(auj, i)).filter((x) => x !== m.date);
   const nom = (x) => (x === auj ? "Aujourd'hui" : x === ajouterJours(auj, 1) ? 'Demain' : titreJour(x).replace(/ \d{4}$/, ''));
   const plan = {};
   for (const x of jours) Object.assign(plan, planSemaine(d, lundiDe(x)));
   return `<div class="label petit">${esc(nomCle(m.cle))}</div><h2>Décaler à quel jour&nbsp;?</h2>
-    ${jours.map((x) => `<button class="choix" data-action="decaler-ok" data-vers="${x}" style="min-height:54px">
+    ${jours.map((x) => `<button class="choix u-hmin-54" data-action="decaler-ok" data-vers="${x}">
       <span><span class="nom u-t-15">${nom(x)}</span><span class="petit">${plan[x]?.length ? `Déjà prévu : ${plan[x].map((p) => esc(nomCle(p.cle))).join(', ')}` : 'Rien de prévu'}</span></span>${ICONES.suite}</button>`).join('')}
     <button class="btn-secondaire" data-action="retour-jour" data-date="${m.date}">Annuler</button>`;
 }
 
 /** Menu « Mes séances » : séances de muscu et circuits enregistrés, à lancer ou à modifier. */
-export function fenetreMesSeances(m) {
+function fenetreMesSeances(m) {
   const f = m.f || 'tout';
   const puce = (id, t) => `<button class="puce ${f === id ? 'on' : ''}" data-action="mes-seances-filtre" data-id="${id}" aria-pressed="${f === id}">${t}</button>`;
   const off = (cat) => (cat === 'muscu' ? d.enCours : d.enCoursHyrox) ? 'disabled' : '';
@@ -176,7 +176,7 @@ export function blocSemaineType() {
 // ---------- Démarrer une séance prévue ----------
 
 /** Lance une séance prévue aujourd'hui (la séance faite sera rattachée au planning). */
-export function demarrerPrevu(date, id) {
+function demarrerPrevu(date, id) {
   const p = planSemaine(d, lundiDe(date))[date].find((x) => x.id === id);
   if (!p) return;
   ui.modal = null;
@@ -204,6 +204,14 @@ export function demarrerPrevu(date, id) {
     window.scrollTo(0, 0);
   }
 }
+
+/** Fenêtres du planning et de « Mes séances » (voir fenetres.js). */
+export const fenetres = {
+  jour: { html: fenetreJour },
+  planifier: { html: fenetrePlanifier },
+  decaler: { html: fenetreDecaler },
+  'mes-seances': { html: fenetreMesSeances },
+};
 
 /** Actions des boutons de ce fichier (attribut data-action dans le HTML). */
 export const actions = {

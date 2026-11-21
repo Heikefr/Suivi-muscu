@@ -5,15 +5,15 @@
 //   - « Séance personnalisée » : choix libre dans tout le catalogue.
 // =====================================================================
 
-import { ICONES, cibleTexte, estHaltero, infoExo } from '../commun.js';
-import { composer, dureeEstimee, prochaineSeance } from '../composition.js';
+import { ICONES, champRecherche, cibleTexte, estHaltero, groupesDabord, infoExo, parGroupe } from '../commun.js';
+import { composer, dureeEstimee, prochaineSeance } from '../moteur/composition.js';
 import { d, enregistrer, rendre, toast, ui } from '../etat.js';
 import { illustration } from '../illustrations.js';
 import { EXERCICES, FAMILLES, GROUPES, cibleFinale, correspond, exo, seance } from '../metier/donnees.js';
 import { definirCompo } from '../metier/planning.js';
 import { derniereDate } from '../metier/progression.js';
 import { dateLongue, esc, identifiant, joursDepuis } from '../outils.js';
-import { demarrer } from '../seance-muscu.js';
+import { demarrer } from '../moteur/seance.js';
 
 /**
  * Lance une séance de muscu enregistrée. Une séance composée à partir de Push / Pull / Jambes
@@ -157,7 +157,75 @@ export function majPerso() {
   if (save) save.disabled = !n;
 }
 
-/** Actions des boutons de ce fichier (attribut data-action dans le HTML). */
+// ---------- Fenêtres ----------
+
+/** Ligne d'un exercice dans la fenêtre de choix. */
+function ligneChoix(id, actuel, indexCase) {
+  const def = exo(id);
+  return `<button class="choix u-hmin-58 ${id === actuel ? 'selection' : ''}" data-action="choisir" data-id="${id}" data-i="${indexCase}">
+    <span class="mini-dessin">${illustration(def.dessin, def.nom, 40)}</span>
+    <span><span class="nom u-t-15">${esc(def.nom)}</span><span class="petit">${esc(infoExo(id))}</span></span>
+    ${id === actuel ? ICONES.coche : ''}
+  </button>`;
+}
+
+/** Choix d'un exercice pour une case (m.i), ou ajout (m.i = -1) : suggestions, même groupe, recherche. */
+function listeChoix(m) {
+  const q = (m.q || '').trim();
+  const c = ui.compo;
+  const dejaLa = c.cases.map((k) => k.exo);
+  const actuel = m.i >= 0 ? c.cases[m.i].exo : null;
+  const libre = (e) => !d.exclus.includes(e.id) && (e.id === actuel || !dejaLa.includes(e.id));
+  if (q) return parGroupe(GROUPES, (e) => libre(e) && correspond(e, q), (e) => ligneChoix(e.id, actuel, m.i));
+  if (m.i >= 0) {
+    const cas = c.cases[m.i];
+    const def = exo(cas.exo);
+    const sug = cas.options.filter((o) => !d.exclus.includes(o) && (o === cas.exo || !dejaLa.includes(o)));
+    const autres = EXERCICES.filter((e) => e.groupe === def.groupe && !sug.includes(e.id) && libre(e));
+    return `${sug.length ? `<div class="sur-titre">Suggérés</div>${sug.map((id) => ligneChoix(id, cas.exo, m.i)).join('')}` : ''}
+      ${autres.length ? `<div class="sur-titre">Tous les exercices ${esc(def.groupe.toLowerCase())}</div>${autres.map((e) => ligneChoix(e.id, cas.exo, m.i)).join('')}` : ''}
+      <div class="petit">Un autre muscle ? Utilise la recherche.</div>`;
+  }
+  return parGroupe(groupesDabord(new Set([seance(c.seance)?.id])), libre, (e) => ligneChoix(e.id, null, -1));
+}
+
+/** Fenêtres de la composition (voir fenetres.js). */
+export const fenetres = {
+  choix: {
+    liste: listeChoix,
+    html: (m) => {
+      const cas = m.i >= 0 ? ui.compo.cases[m.i] : null;
+      return `${cas ? `<div class="label petit">${esc(cas.role || exo(cas.exo).groupe)}</div><h2>Choisis l'exercice</h2>` : '<h2>Ajouter un exercice</h2>'}
+        ${champRecherche(m)}
+        <div class="pile u-ecart-8" id="liste-feuille">${listeChoix(m)}</div>
+        <button class="btn-principal" data-action="fermer">Fermer</button>`;
+    },
+  },
+  // Enregistrer pour plus tard. quoi : 'perso' (séance personnalisée), 'compo' (Push / Pull / Jambes composée),
+  // 'circuit' (circuit Hyrox, voir circuit.js).
+  enregistrer: {
+    theme: (m) => (m.quoi === 'circuit' ? 'theme-hyrox' : ''),
+    html: (m) => {
+      const circuit = m.quoi === 'circuit';
+      const action = { perso: 'enregistrer-ok', compo: 'enregistrer-compo-ok', circuit: 'enregistrer-circuit-ok' }[m.quoi];
+      return `<h2>${circuit ? 'Enregistrer le circuit' : 'Enregistrer la séance'}</h2>
+        <label class="pile u-ecart-6"><span class="petit">Nom</span>
+          <input id="nom-seance" class="champ" maxlength="40" value="${esc(m.nom || '')}" placeholder="${circuit ? 'Ex. Stations ×4' : 'Ex. Haut du corps express'}">
+        </label>
+        <div class="petit">Tu la retrouveras dans « Mes séances » sur l'accueil, et tu pourras la planifier.</div>
+        <button class="btn-principal" data-action="${action}">Enregistrer</button>
+        <button class="btn-secondaire" data-action="fermer">Annuler</button>`;
+    },
+  },
+  'suppr-perso': {
+    html: () => `<h2>Supprimer « ${esc(ui.perso.nom)} » ?</h2>
+      <div class="petit">Seule la séance enregistrée est supprimée, pas ton historique.</div>
+      <button class="btn-secondaire btn-danger" data-action="suppr-perso-ok">Oui, supprimer</button>
+      <button class="btn-principal" data-action="fermer">Annuler</button>`,
+  },
+};
+
+/** Actions des boutons de ces écrans (attribut data-action dans le HTML). */
 export const actions = {
   composer(el) { composer(el.dataset.id); ui.modal = null; ui.ecran = 'composer'; window.scrollTo(0, 0); },
   mode(el) {

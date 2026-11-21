@@ -8,7 +8,7 @@ import { mmss, nb } from '../outils.js';
 // ---------- Étapes ----------
 
 /** Distance lisible : 800 → « 800 m », 1500 → « 1,5 km ». */
-const dist = (m) => (m >= 1000 ? `${String(m / 1000).replace('.', ',')} km` : `${m} m`);
+export const dist = (m) => (m >= 1000 ? `${nb(m / 1000)} km` : `${m} m`);
 
 /** Étapes : chaque fonction fabrique une étape de séance (texte, schéma, allure ou charge). */
 const course = (m, mode = 'compromis') => ({

@@ -103,6 +103,22 @@ export async function importerFichier(fichier) {
 }
 
 /** Actions des boutons de ce fichier (attribut data-action dans le HTML). */
+/** Fenêtres des réglages (voir fenetres.js). */
+export const fenetres = {
+  effacer: {
+    html: () => `<h2>Tout effacer&nbsp;?</h2>
+      <div class="petit">L'historique, les records et les séances enregistrées seront supprimés de ce téléphone. Pense à exporter une sauvegarde avant.</div>
+      <button class="btn-secondaire btn-danger" data-action="effacer-ok">Oui, tout effacer</button>
+      <button class="btn-principal" data-action="fermer">Annuler</button>`,
+  },
+  import: {
+    html: (m) => `<h2>Import terminé</h2>
+      <div class="u-t-15">${m.ajoutees} séance${m.ajoutees > 1 ? 's' : ''} ajoutée${m.ajoutees > 1 ? 's' : ''}${m.maj ? `, ${m.maj} mise${m.maj > 1 ? 's' : ''} à jour` : ''}.</div>
+      ${m.inconnus?.length ? `<div class="petit">Gardés dans l'historique mais absents du catalogue : ${m.inconnus.map(esc).join(', ')}.</div>` : ''}
+      <button class="btn-principal" data-action="fermer">OK</button>`,
+  },
+};
+
 export const actions = {
   effacer() { ui.modal = { type: 'effacer' }; },
   'effacer-ok'() {

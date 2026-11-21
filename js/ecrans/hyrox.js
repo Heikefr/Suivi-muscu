@@ -6,7 +6,7 @@
 // =====================================================================
 
 import { ICONES, nav, pastille } from '../commun.js';
-import { prochaineSeance } from '../composition.js';
+import { prochaineSeance } from '../moteur/composition.js';
 import { d, enregistrer, toast, ui } from '../etat.js';
 import { illustration } from '../illustrations.js';
 import { seance } from '../metier/donnees.js';
@@ -17,7 +17,7 @@ import {
 import { aujourdhui, dateCourte, dateLongue, esc, ilYa, mmss } from '../outils.js';
 
 /** Nom d'un élément du plan (séance Hyrox, muscu ou jour J). */
-export function nomItem(it) {
+function nomItem(it) {
   if (it.type === 'hyrox') return seanceHyrox(it.id).nom;
   if (it.type === 'muscu') return 'Muscu';
   return 'Jour J';
@@ -38,7 +38,7 @@ function resumeEtapes(s) {
 
 /** Circuits libres : ceux enregistrés, et le bouton pour en composer un. */
 function blocCircuits() {
-  const liste = d.circuits.map((c) => `<button class="choix" data-action="circuit-ouvrir" data-id="${esc(c.id)}" style="min-height:64px">
+  const liste = d.circuits.map((c) => `<button class="choix u-hmin-64" data-action="circuit-ouvrir" data-id="${esc(c.id)}">
       <span><span class="nom u-t-15">${esc(c.nom)}</span><span class="petit">${c.etapes.length} étape${c.etapes.length > 1 ? 's' : ''} · ${c.tours} tour${c.tours > 1 ? 's' : ''} · ≈ ${dureeCircuit(c)} min</span></span>${ICONES.suite}</button>`).join('');
   return `<div class="pile u-ecart-8">
     <div class="sur-titre">Circuits libres</div>
@@ -144,10 +144,10 @@ export function ecranHyrox() {
     const sous = it.type === 'hyrox' ? `${esc(resumeEtapes(seanceHyrox(it.id)))} · ${dureeSeanceHyrox(seanceHyrox(it.id))}` : 'Ouvre ta séance de muscu habituelle';
     if (!prochaineMarquee) {
       prochaineMarquee = true;
-      return `<button class="conseillee" ${action} style="border:none;text-align:left">
+      return `<button class="conseillee u-bord-none u-aligne-left" ${action}>
         <span class="label">Prochaine</span><span class="titre u-t-22">${esc(titre)}</span><span class="u-t-13 u-gras-500">${sous}</span></button>`;
     }
-    return `<button class="choix" ${action} style="min-height:72px"><span><span class="nom">${esc(titre)}</span><span class="petit">${sous}</span></span>${ICONES.suite}</button>`;
+    return `<button class="choix u-hmin-72" ${action}><span><span class="nom">${esc(titre)}</span><span class="petit">${sous}</span></span>${ICONES.suite}</button>`;
   }).join('');
   const nbHy = w.items.filter((x) => x.type === 'hyrox').length;
   const nbMu = w.items.filter((x) => x.type === 'muscu').length;
@@ -180,7 +180,7 @@ export function ecranHyroxLibre(avecRetour) {
   const carte = (id) => {
     const s = seanceHyrox(id);
     const der = derniere(id);
-    return `<button class="choix" data-action="hyrox-apercu" data-id="${id}" style="min-height:72px">
+    return `<button class="choix u-hmin-72" data-action="hyrox-apercu" data-id="${id}">
       <span><span class="nom">${esc(s.nom)}</span><span class="petit">${esc(resumeEtapes(s))} · ${dureeSeanceHyrox(s)}${der ? ` · ${ilYa(der)}` : ''}</span></span>${ICONES.suite}</button>`;
   };
   const passee = p?.mode === 'competition' && semainesRestantes(p.date, aujourdhui()) === 0;
@@ -194,7 +194,7 @@ export function ecranHyroxLibre(avecRetour) {
     </div>
     ${avecRetour ? '' : carteReprise()}
     ${passee ? `<div class="bandeau">Ta compétition du ${dateCourte(p.date)} est passée. Entre une nouvelle date dans ton profil pour un nouveau plan.</div>` : ''}
-    <button class="conseillee" data-action="hyrox-apercu" data-id="${sug}" style="border:none;text-align:left">
+    <button class="conseillee u-bord-none u-aligne-left" data-action="hyrox-apercu" data-id="${sug}">
       <span class="label">Suggérée${der ? ` · faite ${ilYa(der)}` : ' · jamais faite'}</span>
       <span class="titre u-t-22">${esc(s.nom)}</span>
       <span class="u-t-13 u-gras-500">${esc(resumeEtapes(s))} · ${dureeSeanceHyrox(s)}</span>
@@ -305,6 +305,19 @@ export function ecranHyroxProfil() {
 }
 
 /** Actions des boutons de ce fichier (attribut data-action dans le HTML). */
+/** Fenêtres de l'onglet Hyrox (voir fenetres.js). */
+export const fenetres = {
+  plan: {
+    theme: 'theme-hyrox',
+    html: () => `<h2>Tout le plan</h2>
+      ${genererPlan(d.hyroxProfil, aujourdhui()).map((w) => `<div class="carte pile u-ecart-6">
+        <div class="ligne"><div class="u-flex-1 u-gras-600">Semaine ${w.index + 1} · du ${dateCourte(w.debut)} au ${dateCourte(w.fin)}</div><div class="label u-c-accent u-t-11">${w.phase}</div></div>
+        <div class="petit">${w.items.map(nomItem).join(' · ')}</div>
+      </div>`).join('')}
+      <button class="btn-principal" data-action="fermer">Fermer</button>`,
+  },
+};
+
 export const actions = {
   'hyrox-profil'() {
     const p = d.hyroxProfil;

@@ -23,7 +23,10 @@ import {
   actions as actionsProgression, ecranDetail, ecranExercices, ecranProgression, ecranRecords, majExos,
 } from './ecrans/progression.js';
 import { actions as actionsReglages, ecranReglages, importerFichier } from './ecrans/reglages.js';
-import { actions as actionsSeance, ecranExercice, ecranFin, ecranMaSeance, ecranRecup, tic } from './ecrans/seance.js';
+import { actions as actionsExercice, ecranExercice } from './ecrans/seance-exercice.js';
+import { actions as actionsFenetresSeance } from './ecrans/seance-fenetres.js';
+import { actions as actionsFin, ecranFin } from './ecrans/seance-fin.js';
+import { actions as actionsRecup, ecranMaSeance, ecranRecup, tic } from './ecrans/seance-recup.js';
 import { d, definirRendu, ui } from './etat.js';
 import { listeFeuille, modalHtml } from './fenetres.js';
 import { exo } from './metier/donnees.js';
@@ -31,7 +34,7 @@ import { lireTemps, seanceHyrox } from './metier/hyrox.js';
 import { nettoyer } from './metier/planning.js';
 import { demanderPersistance } from './metier/stockage.js';
 import { aujourdhui, esc, mmss } from './outils.js';
-import { garderEcranAllume } from './seance-muscu.js';
+import { garderEcranAllume } from './moteur/seance.js';
 
 const $app = document.getElementById('app');
 
@@ -103,8 +106,9 @@ const actionsNavigation = {
 };
 
 const actions = {
-  ...actionsNavigation, ...actionsComposition, ...actionsSeance, ...actionsProgression,
-  ...actionsReglages, ...actionsHyrox, ...actionsHyroxSeance, ...actionsPlanning, ...actionsCircuit,
+  ...actionsNavigation, ...actionsComposition, ...actionsExercice, ...actionsRecup, ...actionsFin,
+  ...actionsFenetresSeance, ...actionsProgression, ...actionsReglages, ...actionsHyrox, ...actionsHyroxSeance,
+  ...actionsPlanning, ...actionsCircuit,
 };
 
 $app.addEventListener('click', (ev) => {

@@ -5,12 +5,12 @@
 // ou reprise de la dernière fois).
 // =====================================================================
 
-import { nomExo } from './commun.js';
-import { d, ui } from './etat.js';
-import { dureeRecup } from './metier/conseils.js';
-import { SEANCES, exo, seance } from './metier/donnees.js';
-import { choisirPourCase } from './metier/progression.js';
-import { ilYa } from './outils.js';
+import { nomExo } from '../commun.js';
+import { d, ui } from '../etat.js';
+import { dureeRecup } from '../metier/conseils.js';
+import { SEANCES, exo, seance } from '../metier/donnees.js';
+import { choisirPourCase } from '../metier/progression.js';
+import { ilYa } from '../outils.js';
 
 /** Séance à conseiller : celle faite il y a le plus longtemps parmi Push, Pull, Jambes. */
 export function prochaineSeance() {

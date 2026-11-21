@@ -33,18 +33,13 @@ export function joursDe(lundi) {
   return Array.from({ length: 7 }, (_, i) => decaler(lundi, i));
 }
 
-/** Numéro du jour dans la semaine : 0 = lundi … 6 = dimanche. */
-export function indexJour(iso) {
-  return (new Date(`${iso}T00:00:00Z`).getUTCDay() + 6) % 7;
-}
-
 /** Musculation ou Hyrox. */
 export function categorie(cle) {
   return cle === 'hyrox' || String(cle).startsWith('circuit:') ? 'hyrox' : 'muscu';
 }
 
 /** Vrai si la clé désigne encore quelque chose (une séance enregistrée a pu être supprimée). */
-export function cleValide(d, cle) {
+function cleValide(d, cle) {
   if (['push', 'pull', 'jambes', 'hyrox'].includes(cle)) return true;
   if (String(cle).startsWith('perso:')) return d.seancesPerso.some((s) => `perso:${s.id}` === cle);
   if (String(cle).startsWith('circuit:')) return d.circuits.some((c) => `circuit:${c.id}` === cle);

@@ -6,13 +6,13 @@
 // fermeture de l'appli.
 // =====================================================================
 
-import { nouveauxRecords } from './metier/bilan.js';
-import { dureeRecup, echauffementPour } from './metier/conseils.js';
-import { estHaltero, nomExo } from './commun.js';
-import { d, enregistrer, rendre, ui } from './etat.js';
-import { cibleFinale, exo, seance } from './metier/donnees.js';
-import { bilanHaltero, planHaltero, suggestion } from './metier/progression.js';
-import { aujourdhui, nb } from './outils.js';
+import { nouveauxRecords } from '../metier/bilan.js';
+import { dureeRecup, echauffementPour } from '../metier/conseils.js';
+import { estHaltero, nomExo } from '../commun.js';
+import { d, enregistrer, rendre, ui } from '../etat.js';
+import { cibleFinale, exo, seance } from '../metier/donnees.js';
+import { bilanHaltero, planHaltero, suggestion } from '../metier/progression.js';
+import { aujourdhui, nb } from '../outils.js';
 
 let verrouEcran = null;
 

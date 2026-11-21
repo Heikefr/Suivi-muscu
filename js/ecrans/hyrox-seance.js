@@ -14,7 +14,7 @@ import {
   ajustement, allureTexte, ecrireTemps, niveauCharges, noteCharge, reperesDepuisTest, seanceHyrox,
 } from '../metier/hyrox.js';
 import { aujourdhui, dateLongue, esc, mmss } from '../outils.js';
-import { garderEcranAllume, libererEcran } from '../seance-muscu.js';
+import { garderEcranAllume, libererEcran } from '../moteur/seance.js';
 
 /** L'étape en cours. */
 function etapeCourante() {
@@ -245,6 +245,33 @@ export function ecranHyroxFin() {
 }
 
 /** Actions des boutons de ce fichier (attribut data-action dans le HTML). */
+/** Fenêtres de la séance Hyrox (voir fenetres.js). */
+export const fenetres = {
+  'quitter-h': {
+    theme: 'theme-hyrox',
+    html: () => `<h2>Quitter la séance&nbsp;?</h2>
+      <button class="btn-secondaire" data-action="pause-h">Revenir plus tard (garder en cours)</button>
+      ${d.enCoursHyrox.splits.length ? '<button class="btn-secondaire" data-action="terminer-h">Terminer et enregistrer</button>' : ''}
+      <button class="btn-secondaire btn-danger" data-action="abandonner-h">Abandonner sans enregistrer</button>
+      <button class="btn-principal" data-action="fermer">Continuer la séance</button>`,
+  },
+  // Partir avant la fin : les étapes faites sont enregistrées, le reste ignoré.
+  'fin-h': {
+    theme: 'theme-hyrox',
+    html: () => {
+      const faites = d.enCoursHyrox.splits.filter((x) => !x.repos && !x.passe).length;
+      return faites ? `<h2>Terminer la séance&nbsp;?</h2>
+        <div class="u-t-15">${faites} étape${faites > 1 ? 's' : ''} faite${faites > 1 ? 's' : ''}. Le reste n'est pas enregistré.</div>
+        <button class="btn-principal" data-action="terminer-h">Terminer et enregistrer</button>
+        <button class="btn-secondaire" data-action="fermer">Continuer la séance</button>`
+        : `<h2>Aucune étape faite</h2>
+        <div class="petit">Il n'y a rien à enregistrer pour l'instant.</div>
+        <button class="btn-secondaire btn-danger" data-action="abandonner-h">Arrêter sans enregistrer</button>
+        <button class="btn-principal" data-action="fermer">Continuer la séance</button>`;
+    },
+  },
+};
+
 export const actions = {
   'go-hyrox'(el) { demarrerHyrox(el.dataset.id); return false; },
   'reprendre-h'() { ui.ecran = 'hyrox-seance'; garderEcranAllume(); window.scrollTo(0, 0); },

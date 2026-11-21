@@ -11,7 +11,7 @@ import { d, enregistrer, toast, ui } from '../etat.js';
 import { illustration } from '../illustrations.js';
 import { correspond, EXERCICES, exo } from '../metier/donnees.js';
 import {
-  CHARGES, STATIONS, blocsCircuit, circuitValide, dureeCircuit, dureeTexte, etapeCircuit, niveauCharges, noteCharge, pasValeur,
+  CHARGES, STATIONS, blocsCircuit, dist, circuitValide, dureeCircuit, dureeTexte, etapeCircuit, niveauCharges, noteCharge, pasValeur,
   station, texteEtapeCircuit,
 } from '../metier/hyrox.js';
 import { esc, identifiant, nb } from '../outils.js';
@@ -84,22 +84,21 @@ export function ecranCircuit() {
 // ---------- Fenêtre d'une étape ----------
 
 const NOMS_UNITE = { m: 'Distance', reps: 'Répétitions', s: 'Durée' };
-const dist = (m) => (m >= 1000 ? `${nb(m / 1000)} km` : `${m} m`);
 /** Valeur lisible selon l'unité. */
 const valeurTexte = (et) => (et.unite === 'm' ? dist(et.valeur) : et.unite === 's' ? dureeTexte(et.valeur) : `${et.valeur} reps`);
 /** Pas de la charge, en kg. */
 const pasCharge = (type) => ({ sledPush: 10, sledPull: 10, farmers: 2, fentes: 5, wallBalls: 1 }[type] || 2.5);
 
 /** Liste des exercices de muscu (fenêtre d'étape, type « Exercice de muscu »), filtrée par la recherche. */
-export function listeExosEtape(m) {
+function listeExosEtape(m) {
   const items = EXERCICES.filter((e) => !d.exclus.includes(e.id) && correspond(e, m.q || '')).slice(0, 40);
   if (!items.length) return '<div class="carte petit">Aucun exercice ne correspond.</div>';
-  return items.map((e) => `<button class="choix ${m.e?.exo === e.id ? 'selection' : ''}" data-action="etape-exo" data-id="${e.id}" style="min-height:54px">
+  return items.map((e) => `<button class="choix ${m.e?.exo === e.id ? 'selection' : ''} u-hmin-54" data-action="etape-exo" data-id="${e.id}">
     <span class="mini-dessin">${illustration(e.dessin, e.nom, 40)}</span><span><span class="nom u-t-15">${esc(e.nom)}</span><span class="petit">${esc(e.muscles)}</span></span></button>`).join('');
 }
 
 /** Contenu de la fenêtre d'une étape : choix du type, puis réglages. */
-export function fenetreEtape(m) {
+function fenetreEtape(m) {
   if (!m.e) {
     const tuiles = STATIONS.map((st) => `<button class="tuile-station" data-action="etape-type" data-t="${st.id}">
       <span class="mini-dessin">${illustration(st.dessin, st.nom, 40)}</span><span>${esc(st.nom)}</span></button>`).join('');
@@ -145,6 +144,18 @@ function lireNom() {
   const champ = document.getElementById('etape-nom');
   if (champ && ui.modal?.e) ui.modal.e.nom = champ.value.trim();
 }
+
+/** Fenêtres du circuit (voir fenetres.js). */
+export const fenetres = {
+  etape: { html: fenetreEtape, liste: listeExosEtape, theme: 'theme-hyrox' },
+  'suppr-circuit': {
+    theme: 'theme-hyrox',
+    html: () => `<h2>Supprimer « ${esc(ui.circuit.nom)} » ?</h2>
+      <div class="petit">Seul le circuit enregistré est supprimé, pas ton historique.</div>
+      <button class="btn-secondaire btn-danger" data-action="circuit-suppr-ok">Oui, supprimer</button>
+      <button class="btn-principal" data-action="fermer">Annuler</button>`,
+  },
+};
 
 /** Actions des boutons de ce fichier (attribut data-action dans le HTML). */
 export const actions = {

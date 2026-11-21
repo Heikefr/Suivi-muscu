@@ -160,3 +160,13 @@ export function echauffementPour(seanceId, familles) {
   const tri = Object.entries(compte).sort((a, b) => b[1] - a[1]);
   return tri.length ? tri[0][0] : 'jambes';
 }
+
+// ---------- Douleur ou gêne ----------
+
+/** Zones proposées quand on signale une gêne. */
+export const ZONES = [['epaule', 'Épaule'], ['coude', 'Coude'], ['poignet', 'Poignet'], ['dos', 'Dos'], ['hanche', 'Hanche'], ['genou', 'Genou'], ['cheville', 'Cheville'], ['autre', 'Autre']];
+
+/** Libellé d'une zone dans le rappel : « gêne au coude ». */
+export const LIBELLES_ZONE = {
+  epaule: "à l'épaule", coude: 'au coude', poignet: 'au poignet', dos: 'au dos', hanche: 'à la hanche', genou: 'au genou', cheville: 'à la cheville', autre: '',
+};

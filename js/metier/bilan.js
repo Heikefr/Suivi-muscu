@@ -124,7 +124,7 @@ export function nouveauxRecords(historiqueAvant, seance) {
 // ---------- Rappel de sauvegarde ----------
 
 /** Nombre de jours entre deux dates AAAA-MM-JJ. */
-export function joursEntre(debut, fin) {
+function joursEntre(debut, fin) {
   return Math.round((Date.parse(`${fin}T00:00:00Z`) - Date.parse(`${debut}T00:00:00Z`)) / 86400000);
 }
 

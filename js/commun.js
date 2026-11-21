@@ -5,9 +5,9 @@
 // =====================================================================
 
 import { d } from './etat.js';
-import { exo } from './metier/donnees.js';
+import { EXERCICES, GROUPES, exo } from './metier/donnees.js';
 import { chargeDe, historiqueExo, seancesMemeCharge } from './metier/progression.js';
-import { ilYa, nb } from './outils.js';
+import { esc, ilYa, nb } from './outils.js';
 
 /** Nom d'un exercice ; `secours` sert pour un exercice importé qui n'est plus au catalogue. */
 export function nomExo(id, secours) {
@@ -53,7 +53,6 @@ export function infoExo(id) {
 export const ICONES = {
   retour: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4l-6 6 6 6"></path></svg>',
   suite: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="var(--doux)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4l6 6-6 6"></path></svg>',
-  chevron: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5l4 4 4-4"></path></svg>',
   coche: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10l4 4 8-9"></path></svg>',
   croix: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"></path></svg>',
   plus: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round"><path d="M10 4v12M4 10h12"></path></svg>',
@@ -112,4 +111,28 @@ const LOGO_HYROX = `<svg aria-hidden="true" width="38" height="38" viewBox="0 0 
 /** Pastille de couleur avec le logo de l'univers : 'muscu', 'hyrox' ou 'appli' (haltère sur fond jaune, comme l'icône). */
 export function pastille(univers) {
   return `<span class="pastille ${univers === 'appli' ? 'pastille-appli' : ''}">${univers === 'hyrox' ? LOGO_HYROX : LOGO_MUSCU}</span>`;
+}
+
+// ---------- Listes d'exercices des fenêtres (choix, ajout, étape de circuit) ----------
+
+/** Exercices du catalogue regroupés par groupe musculaire, dans l'ordre donné. */
+export function parGroupe(ordre, garde, ligne) {
+  return ordre.map((g) => {
+    const items = EXERCICES.filter((e) => e.groupe === g && garde(e));
+    return items.length ? `<div class="groupe-titre ${g === 'Haltérophilie' ? 'h' : ''}">${esc(g)}</div>${items.map(ligne).join('')}` : '';
+  }).join('') || '<div class="carte petit">Aucun exercice ne correspond.</div>';
+}
+
+/** Groupes musculaires, ceux des familles données d'abord. */
+export function groupesDabord(familles) {
+  return [...GROUPES].sort((a, b) => {
+    const fa = EXERCICES.some((e) => e.groupe === a && familles.has(e.famille)) ? 0 : 1;
+    const fb = EXERCICES.some((e) => e.groupe === b && familles.has(e.famille)) ? 0 : 1;
+    return fa - fb;
+  });
+}
+
+/** Champ de recherche d'une fenêtre (la liste en dessous se met à jour sans fermer le clavier). */
+export function champRecherche(m) {
+  return `<label class="recherche">${ICONES.loupe}<input id="recherche-feuille" type="search" placeholder="Rechercher un exercice" aria-label="Rechercher un exercice" value="${esc(m.q || '')}" autocomplete="off"></label>`;
 }

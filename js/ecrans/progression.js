@@ -5,7 +5,6 @@
 // =====================================================================
 
 import { ICONES, cibleTexte, estHaltero, nav, nomExo } from '../commun.js';
-import { resumeSeries } from './seance.js';
 import { d, enregistrer, toast, ui } from '../etat.js';
 import { illustration } from '../illustrations.js';
 import { EXERCICES, GROUPES, SEANCES, correspond, exo } from '../metier/donnees.js';
@@ -13,7 +12,7 @@ import { chargeDe, historiqueExo, seancesMemeCharge, tendance } from '../metier/
 import { aujourdhui, dateCourte, dateLongue, debutSemaine, esc, ilYa, mmss, nb } from '../outils.js';
 import { musclesOublies, niveauMuscle, records, seriesParMuscle } from '../metier/bilan.js';
 import { carteMuscles } from '../carte-muscles.js';
-import { texteRecord } from './seance.js';
+import { resumeSeries, texteRecord } from './seance-fin.js';
 
 /** Exercices ayant au moins une séance enregistrée, les plus récents d'abord. */
 function exosAvecHistorique() {
@@ -102,14 +101,14 @@ export function ecranProgression() {
     const sous = c === 0 ? `${p.length} séance${p.length > 1 ? 's' : ''}`
       : memes > 1 ? `${nb(c)} kg depuis ${memes} séances` : `${nb(c)} kg · ${dateCourte(p[p.length - 1].date)}`;
     const mot = { hausse: 'En hausse', stable: 'Stable', baisse: 'En baisse' }[t];
-    return `<button class="choix ${x.id === sel.id ? 'selection' : ''}" data-action="prog" data-id="${esc(x.id)}" style="min-height:60px">
+    return `<button class="choix ${x.id === sel.id ? 'selection' : ''} u-hmin-60" data-action="prog" data-id="${esc(x.id)}">
       <span><span class="nom u-t-15">${esc(x.nom)}</span><span class="petit">${sous}</span></span>
-      <span class="${t}" style="font-size:14px;font-weight:700">${mot}</span>
+      <span class="${t} u-t-14 u-gras-700">${mot}</span>
     </button>`;
   }).join('');
 
   const seancesRecentes = [...d.historique].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 12).map((s) => `
-    <button class="choix" data-action="voir-seance" data-id="${esc(s.id)}" style="min-height:56px">
+    <button class="choix u-hmin-56" data-action="voir-seance" data-id="${esc(s.id)}">
       <span><span class="nom u-t-15">${esc(s.nom || s.seance)}</span><span class="petit">${dateLongue(s.date)} · ${s.hyrox ? `Hyrox · ${mmss(s.hyrox.total)}` : `${s.exercices.length} exercices`}</span></span>
       ${ICONES.suite}
     </button>`).join('');
@@ -117,13 +116,13 @@ export function ecranProgression() {
   return `<main class="ecran avec-nav">
     <div class="pile u-ecart-6"><div class="sur-titre">Tes charges séance après séance</div><h1>Progression</h1></div>
     ${blocMuscles()}
-    <button class="choix" data-action="ecran" data-id="records" style="min-height:56px">
+    <button class="choix u-hmin-56" data-action="ecran" data-id="records">
       <span><span class="nom u-t-15">Mes records</span><span class="petit">Ta meilleure série par exercice</span></span>${ICONES.suite}
     </button>
     <div class="carte pile u-ecart-14 u-pad-16 u-rayon-18">
       <div class="ligne u-items-flex-end">
         <div class="pile u-flex-1 u-ecart-3"><div class="u-t-16 u-gras-600">${esc(sel.nom)}</div><div class="petit">${poidsCorps ? 'Meilleure série' : 'Charge par séance'} · ${n} dernière${n > 1 ? 's' : ''}</div></div>
-        <div class="chiffre ${deltaV > 0 ? 'hausse' : deltaV < 0 ? 'baisse' : 'stable'}" style="font-size:26px">${deltaV > 0 ? '+' : ''}${nb(deltaV)}${uniteV}</div>
+        <div class="chiffre ${deltaV > 0 ? 'hausse' : deltaV < 0 ? 'baisse' : 'stable'} u-t-26">${deltaV > 0 ? '+' : ''}${nb(deltaV)}${uniteV}</div>
       </div>
       <div class="graph" style="${cols}">
         ${valeurs.map((v, i) => `<div class="col ${i === n - 1 ? 'der' : ''}"><div class="v">${nb(v)}</div><div class="barre" style="height:${Math.round(hautV(v) * 1.1)}px"></div></div>`).join('')}
@@ -140,7 +139,7 @@ function listeExos() {
   const q = ui.qExos || '';
   const html = GROUPES.map((g) => {
     const items = EXERCICES.filter((e) => e.groupe === g && correspond(e, q)).map((e) => `
-      <button class="choix ${d.exclus.includes(e.id) ? 'exclu' : ''}" data-action="detail" data-id="${e.id}" style="min-height:64px">
+      <button class="choix ${d.exclus.includes(e.id) ? 'exclu' : ''} u-hmin-64" data-action="detail" data-id="${e.id}">
         <span class="mini-dessin">${illustration(e.dessin, e.nom, 40)}</span>
         <span><span class="nom u-t-15">${esc(e.nom)}</span><span class="petit">${esc(e.muscles)}${d.exclus.includes(e.id) ? ' · exclu' : ''}</span></span>
         ${ICONES.suite}
@@ -200,6 +199,25 @@ export function ecranDetail() {
 }
 
 /** Actions des boutons de ce fichier (attribut data-action dans le HTML). */
+/** Fenêtres de la progression (voir fenetres.js). */
+export const fenetres = {
+  // Résumé d'une séance de l'historique (depuis la progression, ou un jour de l'accueil : m.jour).
+  seance: {
+    html: (m) => {
+      const s = d.historique.find((h) => h.id === m.id);
+      return `<h2>${esc(s.nom || s.seance)}</h2>
+        <div class="petit">${dateLongue(s.date)}${s.importee ? ' · importée' : ''}${s.hyrox ? ` · ${mmss(s.hyrox.total)}${s.hyrox.ressenti ? ` · ${s.hyrox.ressenti}` : ''}` : ''}</div>
+        ${s.hyrox ? `<div class="carte liste-perf">${s.hyrox.splits.filter((x) => !x.repos).map((x) => `<div><span>${esc(x.texte)}</span><span class="petit u-t-14">${x.passe ? 'passé' : mmss(x.duree)}</span></div>`).join('')}</div>` : ''}
+        ${s.exercices.map((e) => `<div class="carte"><div class="u-gras-600">${esc(nomExo(e.exo, e.nom))}</div><div class="petit">${resumeSeries(e.series, exo(e.exo))}</div></div>`).join('')}
+        ${m.confirmer ? `<div class="petit">Supprimer définitivement cette séance&nbsp;?</div>
+          <button class="btn-secondaire btn-danger" data-action="supprimer-seance" data-id="${esc(s.id)}">Oui, supprimer</button>`
+    : '<button class="btn-secondaire btn-danger" data-action="confirmer-suppr">Supprimer cette séance</button>'}
+        ${m.jour ? `<button class="btn-secondaire" data-action="retour-jour" data-date="${m.jour}">Voir toute la journée</button>` : ''}
+        <button class="btn-principal" data-action="fermer">Fermer</button>`;
+    },
+  },
+};
+
 export const actions = {
   prog(el) { ui.exoProg = el.dataset.id; window.scrollTo({ top: 0, behavior: 'smooth' }); },
   'voir-seance'(el) { ui.modal = { type: 'seance', id: el.dataset.id, jour: el.dataset.jour || null }; },

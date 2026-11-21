@@ -12,7 +12,7 @@
 
 import { rappelSauvegarde } from '../metier/bilan.js';
 import { ICONES, nav, pastille } from '../commun.js';
-import { derniereFois, prochaineSeance } from '../composition.js';
+import { derniereFois, prochaineSeance } from '../moteur/composition.js';
 import { d, ui } from '../etat.js';
 import { SEANCES, seance } from '../metier/donnees.js';
 import { joursRestants } from '../metier/hyrox.js';

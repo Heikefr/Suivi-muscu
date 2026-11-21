@@ -1,6 +1,6 @@
 // Fonctionnement hors ligne (salle sans réseau).
 // Changer VERSION à chaque mise en ligne pour que le téléphone récupère la nouvelle version.
-const VERSION = 'suivi-muscu-0.9.0';
+const VERSION = 'suivi-muscu-0.10.0';
 const FICHIERS = [
   './',
   'index.html',
@@ -9,12 +9,12 @@ const FICHIERS = [
   'js/app.js',
   'js/carte-muscles.js',
   'js/commun.js',
-  'js/composition.js',
   'js/etat.js',
   'js/fenetres.js',
   'js/illustrations.js',
   'js/outils.js',
-  'js/seance-muscu.js',
+  'js/moteur/composition.js',
+  'js/moteur/seance.js',
   'js/ecrans/accueil.js',
   'js/ecrans/circuit.js',
   'js/ecrans/composition.js',
@@ -23,7 +23,10 @@ const FICHIERS = [
   'js/ecrans/planning.js',
   'js/ecrans/progression.js',
   'js/ecrans/reglages.js',
-  'js/ecrans/seance.js',
+  'js/ecrans/seance-exercice.js',
+  'js/ecrans/seance-fenetres.js',
+  'js/ecrans/seance-fin.js',
+  'js/ecrans/seance-recup.js',
   'js/metier/bilan.js',
   'js/metier/conseils.js',
   'js/metier/donnees.js',
@@ -32,8 +35,9 @@ const FICHIERS = [
   'js/metier/planning.js',
   'js/metier/progression.js',
   'js/metier/stockage.js',
-  'icons/icon-192.png',
   'icons/apple-touch-icon.png',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
 ];
 
 self.addEventListener('install', (e) => {

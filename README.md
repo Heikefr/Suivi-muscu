@@ -25,7 +25,9 @@ une sauvegarde de l'appli ou l'ancien suivi Google Sheet exporté en CSV.
 
 Aucun outil de compilation : HTML, CSS et JavaScript modules.
 Tests : `npm test` (Node 22). Penser à changer `VERSION` dans `js/etat.js` et `sw.js` à chaque mise en ligne,
-et à lister tout nouveau fichier JS dans `sw.js`.
+et à lister tout nouveau fichier JS dans `sw.js` (les tests le vérifient).
+
+Police : celle de l'iPhone (San Francisco), rien à télécharger.
 
 Couleurs : musculation en gris argent, Hyrox en jaune, haltérophilie en orange (variables en tête de `css/style.css`).
 
@@ -40,12 +42,12 @@ Pas d'outil de construction : du HTML, du CSS et du JavaScript en modules, lus t
 | `js/app.js` | Point d'entrée : choix de l'écran, clics, démarrage, mise à jour |
 | `js/etat.js` | Données enregistrées (`d`) et état de l'affichage (`ui`) |
 | `js/outils.js`, `js/commun.js` | Outils (dates, nombres) et éléments d'interface partagés |
-| `js/composition.js`, `js/seance-muscu.js` | Composer une séance, dérouler une séance de musculation |
-| `js/fenetres.js` | Fenêtres qui s'ouvrent par-dessus l'écran |
+| `js/moteur/` | Ce qui modifie la séance en cours, sans affichage : `composition.js` (choisir les exercices), `seance.js` (démarrer, avancer, terminer une séance de musculation) |
+| `js/fenetres.js` | Registre des fenêtres qui s'ouvrent par-dessus l'écran : chaque écran déclare les siennes (`export const fenetres`) |
 | `js/carte-muscles.js` | Silhouettes face et dos de la carte des muscles travaillés |
 | `js/illustrations.js` | Schémas des exercices, dessinés par du code (muscle travaillé en rouge) |
-| `js/ecrans/` | Un fichier par écran (l'accueil « Ma semaine » est dans `accueil.js`) ou groupe d'écrans, avec les actions de ses boutons. `planning.js` : fenêtre d'un jour, semaine type, « Mes séances » ; `circuit.js` : circuit Hyrox libre |
+| `js/ecrans/` | Un fichier par écran (l'accueil « Ma semaine » est dans `accueil.js`) ou groupe d'écrans, avec les actions de ses boutons et ses fenêtres. Séance de musculation : `seance-exercice.js` (échauffement, exercice), `seance-recup.js` (récup, choix du suivant, « Ma séance »), `seance-fin.js`, `seance-fenetres.js` (réglages d'un exercice, saisie au clavier, note, gêne…). `planning.js` : fenêtre d'un jour, semaine type, « Mes séances » ; `circuit.js` : circuit Hyrox libre |
 | `js/metier/` | Calculs sans affichage, couverts par les tests : catalogue, progression, bilans (muscles, records, sauvegarde), règles de récup, erreurs à éviter et échauffements (`conseils.js`), Hyrox et circuits libres, planning de la semaine (`planning.js`), import, stockage |
-| `css/style.css` | Thèmes, composants, puis classes utilitaires (`u-…`) |
-| `tests/*.test.js` | Tests des calculs : `npm test` |
+| `css/style.css` | Rangé par écran (sommaire en tête) : bases, composants communs, fenêtres, thèmes, puis un bloc par écran et les classes utilitaires (`u-…`) |
+| `tests/*.test.js` | Tests des calculs : `npm test`. `code-mort.test.js` signale le code oublié (export ou action inutilisés, classe CSS sans élément, fichier absent de `sw.js`) |
 | `tests/e2e/` | Parcours complet dans un iPhone simulé (`parcours.py`, pour comparer deux versions) et test des minuteurs avec la vraie horloge (`minuteur.py` : récup, retour automatique à l'exercice, chrono Hyrox, étapes automatiques d'un circuit) |
