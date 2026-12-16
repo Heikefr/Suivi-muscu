@@ -7,7 +7,9 @@ Ce test, avec la vraie horloge :
   2. règle la récup au minimum (15 s) et vérifie qu'à la fin l'écran de l'exercice
      revient tout seul (réglage « Auto », par défaut) ;
   3. vérifie que le chrono d'une séance Hyrox défile ;
-  4. lance un circuit avec un repos de 5 s et vérifie qu'il passe tout seul à l'étape suivante.
+  4. lance un circuit avec un repos de 5 s et vérifie qu'il passe tout seul à l'étape suivante ;
+  5. termine une séance de muscu et vérifie que le chrono des étirements défile, change de côté
+     et s'arrête sur « Temps tenu » (temps raccourcis à 2 s pour le test).
 
     python3 tests/e2e/minuteur.py     (serveur local sur le port 8765)
 """
@@ -82,6 +84,29 @@ with sync_playwright() as p:
     suite = pg.inner_text('.etape.active .nom')
     print(f'Circuit : « {debut} » puis « {suite} »')
     ok &= debut.startswith('Repos') and 'course' in suite
+    pg.click('[aria-label="Quitter la séance"]')
+    pg.click('text=Abandonner sans enregistrer')
+    # 5. Étirements : chrono de 2 s par côté
+    pg.click('.nav >> text=Semaine')
+    pg.click('.tuile-a[data-action="composer"][data-id="push"]')
+    pg.click('[data-action="go-compo"]')
+    pg.click('[data-action="chauffe-passer"]')
+    if pg.locator('[data-action="charge"][data-d="1"]').count():
+        pg.click('[data-action="charge"][data-d="1"]')
+    pg.click('[data-action="valider"]')
+    pg.click('[data-action="fin-anticipee"]')
+    pg.click('.feuille >> text=Terminer et enregistrer')
+    pg.wait_for_selector('#etir-chrono')
+    pg.evaluate("async () => { const m = await import('/js/metier/etirements.js'); for (const x of Object.values(m.ETIREMENTS)) x.duree = 2; }")
+    pg.click('#etir-chrono')
+    t0 = pg.inner_text('#etir-chrono')
+    pg.wait_for_timeout(2600)
+    t1 = pg.inner_text('#etir-chrono')
+    flash = pg.locator('.flash').count()
+    pg.wait_for_timeout(2200)
+    t2 = pg.inner_text('#etir-chrono')
+    print(f'Étirement : « {t0} » puis « {t1} » puis « {t2} » (clignotement : {flash})')
+    ok &= 'côté 1' in t0 and 'côté 2' in t1 and 'Temps tenu' in t2 and flash == 1
     nav.close()
 print('OK' if ok else 'ÉCHEC : un minuteur ne défile pas')
 sys.exit(0 if ok else 1)

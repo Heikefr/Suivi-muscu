@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 // Chaque bouton lance l'action qui porte son nom (data-action). Deux écrans qui
 // déclarent la même action s'écrasent sans bruit : on le vérifie ici.
 // Les écrans ne touchent au navigateur que lorsqu'on les appelle : un import suffit.
-const FICHIERS = ['composition', 'hyrox-seance', 'hyrox', 'progression', 'reglages', 'seance-exercice', 'seance-recup', 'seance-fin', 'seance-fenetres', 'planning', 'circuit'];
+const FICHIERS = ['composition', 'hyrox-seance', 'hyrox', 'progression', 'reglages', 'seance-exercice', 'seance-recup', 'seance-fin', 'seance-fenetres', 'planning', 'circuit', 'etirements'];
 const NAVIGATION = ['onglet', 'ecran', 'fermer', 'voile'];
 
 test('aucune action en double entre les écrans', async () => {

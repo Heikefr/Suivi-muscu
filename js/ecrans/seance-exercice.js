@@ -10,23 +10,32 @@
 import { ICONES, chargeTexte, estHaltero, repsTexte } from '../commun.js';
 import { d, enregistrer, toast, ui } from '../etat.js';
 import { illustration } from '../illustrations.js';
+import { records } from '../metier/bilan.js';
 import { ECHAUFFEMENTS, LIBELLES_ZONE } from '../metier/conseils.js';
 import { exo, seance } from '../metier/donnees.js';
+import { historiqueExo } from '../metier/progression.js';
 import { chargeSerie, exoCourant, garderEcranAllume, libererEcran, terminer, validerSerie } from '../moteur/seance.js';
+import { proposerEtirements } from './etirements.js';
 import { esc, ilYa, nb } from '../outils.js';
 
 /** Haut de l'écran : bouton quitter, nom de la séance, avancement, « Terminer » et « Ma séance ». */
 function enteteSeance() {
   const ec = d.enCours;
-  const barres = ec.exercices.map((x) => `<div class="${x.series.length >= x.cible.series ? 'fait' : ''}"></div>`).join('');
+  // Une barre par exercice, découpée en un morceau par série (prévue ou ajoutée).
+  const barres = ec.exercices.map((x, i) => {
+    const morceaux = Array.from({ length: Math.max(x.cible.series, x.series.length) },
+      (_, k) => `<i class="${k < x.series.length ? 'fait' : ''}"></i>`).join('');
+    return `<div class="${i === ec.index ? 'encours' : ''}">${morceaux}</div>`;
+  }).join('');
+  const faits = ec.exercices.filter((x) => x.series.length >= x.cible.series).length;
   return `<div class="pile u-ecart-8">
       <div class="ligne u-ecart-8">
         <button class="btn-icone" data-action="quitter" aria-label="Quitter la séance">${ICONES.retour}</button>
-        <div class="sur-titre u-flex-1">${esc(ec.nom || seance(ec.seance)?.nom)} · exercice ${ec.index + 1} sur ${ec.exercices.length}</div>
+        <div class="sur-titre u-flex-1">${esc(ec.nom || seance(ec.seance)?.nom)} · ${faits} fait${faits > 1 ? 's' : ''} sur ${ec.exercices.length}</div>
         <button class="btn-terminer" data-action="fin-anticipee">Terminer</button>
         <button class="btn-icone" data-action="ma-seance" aria-label="Ma séance : tous les exercices">${ICONES.tuiles}</button>
       </div>
-      <div class="barres" style="grid-template-columns:repeat(${ec.exercices.length},minmax(0,1fr))">${barres}</div>
+      <div class="barres">${barres}</div>
     </div>`;
 }
 
@@ -111,7 +120,7 @@ export function ecranExercice() {
     ? `<div class="reglage"><div class="centre"><div class="valeur petit-texte">Poids du corps</div><div class="petit">${esc(e.raison)}</div></div></div>`
     : `<div class="reglage">
         <button data-action="charge" data-d="-1" aria-label="Moins lourd">−</button>
-        <div class="centre"><button class="valeur valeur-saisie ${e.charge == null ? 'petit-texte' : ''}" data-action="saisie" data-quoi="charge" aria-label="Taper la charge : ${chargeTexte(e.charge, def)}" aria-live="polite">${chargeTexte(e.charge, def)}${ICONES.crayon}</button><div class="petit">${esc(sousPoids)}</div></div>
+        <div class="centre"><button class="valeur valeur-saisie ${e.charge == null ? 'petit-texte' : nb(e.charge).length >= 5 ? 'long' : ''}" data-action="saisie" data-quoi="charge" aria-label="Taper la charge : ${chargeTexte(e.charge, def)}" aria-live="polite">${e.charge == null ? 'À choisir' : `${nb(e.charge)}<span class="unite">kg</span>`}${ICONES.crayon}</button><div class="petit">${esc(sousPoids)}</div></div>
         <button data-action="charge" data-d="1" aria-label="Plus lourd">+</button>
       </div>`;
 
@@ -136,6 +145,7 @@ export function ecranExercice() {
       </div>
     </div>
     ${blocAlerte(def)}
+    ${blocReperes(def)}
     <div class="carte saisie">
       <div class="ligne"><div class="u-flex-1 u-gras-700">Série ${fait + 1} sur ${total}</div>
         <div class="petit">Objectif ${e.cible.repsMin} à ${e.cible.repsMax} ${def.unite === 's' ? 's' : 'reps'}</div></div>
@@ -160,6 +170,21 @@ export function ecranExercice() {
       </div>
     </div>
   </main>`;
+}
+
+/**
+ * Repères de l'exercice : la dernière série faite la dernière fois, et le record
+ * (meilleure série de tout l'historique). Rien si l'exercice n'a jamais été fait.
+ */
+function blocReperes(def) {
+  const passe = historiqueExo(d.historique, def.id);
+  const derniere = passe[passe.length - 1];
+  const serie = derniere && [...derniere.series].reverse().find((sr) => sr.reps > 0);
+  const rec = records(d.historique)[def.id];
+  if (!serie || !rec) return '';
+  const texte = (sr) => (def.poidsDuCorps || !sr.charge ? repsTexte(sr.reps, def) : `${nb(sr.charge)} kg × ${sr.reps}`);
+  const carte = (label, sr, date, cls = '') => `<div class="repere-exo ${cls}"><span class="label">${label}</span><strong>${texte(sr)}</strong><span class="petit">${ilYa(date)}</span></div>`;
+  return `<div class="grille2 u-ecart-8">${carte('Dernière fois', serie, derniere.date)}${carte(`${ICONES.trophee} Record`, rec, rec.date, 'record')}</div>`;
 }
 
 /** Écran d'un mouvement d'haltérophilie : charges en % du record, réussi / raté. */
@@ -282,7 +307,7 @@ export const actions = {
   'fin-anticipee'() { ui.modal = { type: 'fin-anticipee' }; },
   quitter() { ui.modal = { type: 'quitter' }; },
   pause() { ui.modal = null; ui.ecran = 'accueil'; libererEcran(); },
-  terminer() { ui.modal = null; terminer(); return false; },
+  terminer() { ui.modal = null; if (proposerEtirements()) return; terminer(); return false; },
   abandonner() {
     d.enCours = null;
     libererEcran();

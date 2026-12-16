@@ -55,9 +55,9 @@ export function ecranReglages() {
       <div class="petit">Dernière sauvegarde : ${d.sauvegarde.derniere ? dateLongue(d.sauvegarde.derniere) : 'jamais'}. Le rappel s'affiche sur l'accueil et disparaît dès que tu sauvegardes.</div>
     </div>
     ${d.exclus.length ? `<div class="carte pile">
-      <div class="u-gras-600">Exercices exclus</div>
+      <div class="u-gras-600">Exercices bloqués</div>
       <div class="petit u-t-14">${d.exclus.map((id) => esc(nomExo(id))).join(', ')}</div>
-      <button class="btn-secondaire" data-action="reinclure">Tout proposer à nouveau</button>
+      <button class="btn-secondaire" data-action="reinclure">Tout débloquer</button>
     </div>` : ''}
     <div class="carte pile">
       <div class="u-gras-600">Tout effacer</div>

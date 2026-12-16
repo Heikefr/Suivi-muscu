@@ -445,9 +445,12 @@ button.conseillee { width: 100%; font-family: inherit; }
 
 /* ---------- 7. Séance de musculation ---------- */
 /* Haut de l'écran : avancement et « Terminer » */
-.barres { display: grid; gap: 4px; }
-.barres div { height: 4px; border-radius: 2px; background: var(--bord); }
-.barres div.fait { background: var(--accent); }
+/* Une barre par exercice, un morceau par série ; l'exercice en cours ressort en gris clair. */
+.barres { display: flex; gap: 6px; }
+.barres > div { flex: 1; display: flex; gap: 2px; min-width: 0; }
+.barres i { flex: 1; height: 6px; border-radius: 2px; background: var(--bord); }
+.barres i.fait { background: var(--accent); }
+.barres .encours i:not(.fait) { background: var(--gris); }
 .btn-terminer {
   height: 44px; padding: 0 12px; flex-shrink: 0; border-radius: 12px;
   background: transparent; border: 1.5px solid var(--accent); color: var(--accent); font-size: 14px; font-weight: 700;
@@ -474,10 +477,12 @@ button.conseillee { width: 100%; font-family: inherit; }
 .saisie { border: 2px solid var(--accent); border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
 .saisie .trait { height: 1px; background: var(--bord); }
 .reglage { display: flex; align-items: center; gap: 10px; min-height: 56px; }
-.reglage button { width: 56px; height: 56px; flex-shrink: 0; border-radius: 16px; border: none; background: var(--carte2); font-size: 26px; font-weight: 600; }
+.reglage > button { width: 56px; height: 56px; flex-shrink: 0; border-radius: 16px; border: none; background: var(--carte2); font-size: 26px; font-weight: 600; }
 .reglage .centre { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
 .reglage .valeur { font-family: var(--titre); font-size: 40px; font-weight: 700; line-height: 1; }
 .reglage .valeur.petit-texte { font-size: 26px; }
+.reglage .valeur.long { font-size: 34px; }
+.reglage .valeur .unite { font-size: 20px; font-weight: 600; color: var(--doux); margin-left: 4px; }
 .reglage .petit { font-size: 12px; }
 .cases-series { display: grid; gap: 8px; text-align: center; }
 .cases-series > div { border: 1px solid var(--bord); border-radius: 12px; padding: 8px 2px; display: flex; flex-direction: column; gap: 2px; color: var(--doux); }
@@ -629,11 +634,39 @@ button.case { background: var(--carte); border: 1px solid var(--bord); border-ra
 .ligne-recup { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--bord); }
 .ligne-recup .stepper .val { min-width: 60px; font-size: 18px; }
 
+/* Repères de l'exercice : dernière fois et record */
+.repere-exo { display: flex; flex-direction: column; gap: 1px; padding: 8px 12px; border-radius: 12px; background: var(--carte); border: 1px solid var(--bord); min-width: 0; }
+.repere-exo .label { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--doux); }
+.repere-exo strong { font-family: var(--titre); font-size: 18px; font-weight: 700; white-space: nowrap; }
+.repere-exo .petit { font-size: 11px; }
+.repere-exo.record .label { color: var(--accent); }
+
+/* Onglet Exercices : cadenas pour bloquer un exercice */
+.ligne-exo { display: flex; align-items: center; gap: 8px; }
+.ligne-exo .choix { flex: 1; min-width: 0; }
+.btn-cadenas {
+  width: 48px; height: 64px; flex-shrink: 0; border-radius: 14px; border: 1px solid var(--bord);
+  background: var(--carte); color: var(--gris); display: flex; align-items: center; justify-content: center;
+}
+.ligne-exo.bloque .choix { opacity: .5; }
+.ligne-exo.bloque .btn-cadenas { color: var(--orange); border-color: var(--orange); }
+
+/* Étirements de fin de séance */
+.barres-etir { display: flex; gap: 4px; }
+.barres-etir i { flex: 1; height: 6px; border-radius: 3px; background: var(--bord); }
+.barres-etir i.fait { background: var(--accent); }
+.barres-etir i.encours { background: var(--gris); }
+.duree-etir { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 10px; background: var(--carte2); font-size: 15px; font-weight: 700; color: var(--accent); }
+.chrono-etir { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.chrono-etir.on { border-color: var(--accent); color: var(--accent); font-family: var(--titre); font-size: 18px; }
+.chrono-etir.fini { background: var(--accent); color: var(--fond); }
+.chrono-etir.fini svg { stroke: var(--fond); }
+
 /* ---------- 9 bis. Valeur à taper au clavier ----------
    Soulignée en pointillé, avec un petit crayon. Placée après les composants qu'elle habille
    (.lien-chiffre, .stepper .val…) pour que son style l'emporte. */
 .valeur-saisie {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  display: inline-flex; align-items: center; white-space: nowrap; justify-content: center; gap: 6px;
   background: transparent; border: none; padding: 0 0 1px; color: inherit; font: inherit;
   border-bottom: 2px dashed var(--gris); min-height: 44px; cursor: pointer;
 }
@@ -643,7 +676,8 @@ button.case { background: var(--carte); border: 1px solid var(--bord); border-ra
   font-weight: 700; padding: 0 2px; min-height: 44px; cursor: pointer;
 }
 
-.reglage .valeur.valeur-saisie { font-family: var(--titre); }
+.reglage .valeur.valeur-saisie { font-family: var(--titre); align-items: baseline; }
+.reglage .valeur.valeur-saisie .crayon { align-self: center; }
 .lien-chiffre.valeur-saisie { align-self: flex-start; }
 
 /* ---------- 10. Classes utilitaires ----------

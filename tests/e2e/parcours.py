@@ -46,6 +46,8 @@ def un_pas(pg):
     """Fait avancer la séance d'un geste (valider, passer la récup, choisir une charge…)."""
     if pg.locator('[data-action="terminer-seance"]').count():
         pg.click('[data-action="terminer-seance"]')
+    elif pg.locator('[data-action="etir-suivant"]').count():  # étirements de fin de séance
+        pg.click('[data-action="etir-suivant"]')
     elif pg.locator('[data-action="chauffe-passer"]').count():
         pg.click('[data-action="chauffe-passer"]')
     elif pg.locator('.feuille').count():
@@ -150,7 +152,7 @@ with sync_playwright() as p:
     pg.fill('#saisie-valeur', '21,25')
     photo(pg, 'saisie-charge')
     pg.press('#saisie-valeur', 'Enter')
-    if not pg.locator('.reglage .valeur-saisie:has-text("21,25 kg")').count():
+    if not pg.locator('.reglage .valeur-saisie[aria-label="Taper la charge : 21,25 kg"]').count():
         erreurs.append('poids tapé : 21,25 kg non affiché')
     # Machine prise : un autre exercice de la séance, puis on revient
     pg.click('.btn-machine')
@@ -195,6 +197,14 @@ with sync_playwright() as p:
     pg.click('.btn-terminer')
     photo(pg, 'terminer-avant-la-fin')
     pg.click('.feuille >> text=Terminer et enregistrer')
+    # Étirements proposés avant d'enregistrer : chrono facultatif, suivant, puis « Passer ».
+    pg.wait_for_selector('.barres-etir')
+    photo(pg, 'etirements')
+    pg.click('[data-action="etir-chrono"]')
+    photo(pg, 'etirements-chrono')
+    pg.click('[data-action="etir-suivant"]')
+    photo(pg, 'etirements-2')
+    pg.click('[data-action="etir-passer"]')
     pg.wait_for_selector('text=Séance terminée')
     photo(pg, 'fin')
     pg.click("text=Retour à l'accueil")
@@ -294,6 +304,17 @@ with sync_playwright() as p:
     pg.click('[aria-label="Retour"]')
     pg.click('.nav >> text=Exercices')
     photo(pg, 'exercices')
+    # Cadenas : bloquer un exercice, puis le débloquer depuis sa fiche.
+    pg.click('[aria-label="Bloquer Développé couché barre"]')
+    photo(pg, 'exercices-bloque')
+    pg.click('.ligne-exo.bloque button.choix')
+    photo(pg, 'detail-bloque')
+    pg.click('[data-action="exclure"]')
+    if pg.locator('[data-action="exclure"]:has-text("Bloquer")').count() != 1:
+        erreurs.append('fiche : le bouton ne repasse pas sur « Bloquer »')
+    pg.click('[aria-label="Retour"]')
+    if pg.locator('.ligne-exo.bloque').count():
+        erreurs.append('exercice toujours bloqué après « Débloquer »')
     pg.evaluate('window.scrollTo(0, 1800)')
     pg.click('button.choix:has-text("Leg extension")')
     photo(pg, 'detail')

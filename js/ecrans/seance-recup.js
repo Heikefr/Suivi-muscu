@@ -13,6 +13,7 @@ import { LIBELLES_ZONE, erreurAEviter } from '../metier/conseils.js';
 import { EXERCICES, exo } from '../metier/donnees.js';
 import { ajouterExo, allerExo, chargeSerie, exoCourant, finRecup, terminer } from '../moteur/seance.js';
 import { aujourdhui, esc, mmss } from '../outils.js';
+import { proposerEtirements } from './etirements.js';
 import { resumeSeries } from './seance-fin.js';
 
 /** Résumé d'une série prévue : « Série 2 sur 4 · 60 kg · 8 à 10 reps ». */
@@ -265,5 +266,5 @@ export const actions = {
     window.scrollTo(0, 0);
     return false;
   },
-  'terminer-seance'() { terminer(); return false; },
+  'terminer-seance'() { if (proposerEtirements()) return; terminer(); return false; },
 };

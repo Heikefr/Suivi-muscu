@@ -138,12 +138,17 @@ export function ecranProgression() {
 function listeExos() {
   const q = ui.qExos || '';
   const html = GROUPES.map((g) => {
-    const items = EXERCICES.filter((e) => e.groupe === g && correspond(e, q)).map((e) => `
-      <button class="choix ${d.exclus.includes(e.id) ? 'exclu' : ''} u-hmin-64" data-action="detail" data-id="${e.id}">
-        <span class="mini-dessin">${illustration(e.dessin, e.nom, 40)}</span>
-        <span><span class="nom u-t-15">${esc(e.nom)}</span><span class="petit">${esc(e.muscles)}${d.exclus.includes(e.id) ? ' · exclu' : ''}</span></span>
-        ${ICONES.suite}
-      </button>`).join('');
+    // Une ligne par exercice : la fiche, et à droite le cadenas qui le bloque (plus proposé en Push, Pull, Jambes…).
+    const items = EXERCICES.filter((e) => e.groupe === g && correspond(e, q)).map((e) => {
+      const bloque = d.exclus.includes(e.id);
+      return `<div class="ligne-exo ${bloque ? 'bloque' : ''}">
+        <button class="choix u-hmin-64" data-action="detail" data-id="${e.id}">
+          <span class="mini-dessin">${illustration(e.dessin, e.nom, 40)}</span>
+          <span><span class="nom u-t-15">${esc(e.nom)}</span><span class="petit">${bloque ? 'Bloqué · plus proposé' : esc(e.muscles)}</span></span>
+        </button>
+        <button class="btn-cadenas" data-action="exclure" data-id="${e.id}" aria-pressed="${bloque}" aria-label="${bloque ? 'Débloquer' : 'Bloquer'} ${esc(e.nom)}">${bloque ? ICONES.cadenas : ICONES.cadenasOuvert}</button>
+      </div>`;
+    }).join('');
     return items ? `<div class="groupe-titre ${g === 'Haltérophilie' ? 'h' : ''}">${esc(g)}</div>${items}` : '';
   }).join('');
   return html || '<div class="carte petit u-t-15">Aucun exercice ne correspond.</div>';
@@ -158,8 +163,9 @@ export function majExos() {
 /** Onglet Exercices : recherche, puis le catalogue par groupe. */
 export function ecranExercices() {
   return `<main class="ecran avec-nav">
-    <div class="pile u-ecart-6"><div class="sur-titre">${EXERCICES.length} exercices · conseils et historique</div><h1>Exercices</h1></div>
+    <div class="pile u-ecart-6"><div class="sur-titre">${EXERCICES.length} exercices${d.exclus.length ? ` · ${d.exclus.length} bloqué${d.exclus.length > 1 ? 's' : ''}` : ''}</div><h1>Exercices</h1></div>
     <label class="recherche">${ICONES.loupe}<input id="recherche-exos" type="search" placeholder="Rechercher (nom, muscle…)" aria-label="Rechercher un exercice" value="${esc(ui.qExos || '')}" autocomplete="off"></label>
+    <div class="petit">Le cadenas bloque un exercice : il n'est plus proposé en Push, Pull ou Jambes.</div>
     <div class="pile u-ecart-8" id="liste-exos">${listeExos()}</div>
   </main>${nav('exercices')}`;
 }
@@ -193,8 +199,8 @@ export function ecranDetail() {
       <div class="u-gras-600">Dernières fois</div>
       ${passe.length ? `<div class="liste-perf">${passe.map((p) => `<div><span>${dateCourte(p.date)}</span><span class="petit u-t-14">${resumeSeries(p.series, def)}</span></div>`).join('')}</div>` : '<div class="petit">Jamais fait pour l\'instant.</div>'}
     </div>
-    <button class="btn-secondaire" data-action="exclure" data-id="${def.id}">${exclu ? 'Le proposer à nouveau' : 'Ne plus me le proposer'}</button>
-    <div class="petit">${exclu ? "Exclu : il n'apparaît plus dans les suggestions ni dans la séance personnalisée." : "S'il est exclu, il n'apparaît plus dans les suggestions ni dans la séance personnalisée."}</div>
+    <button class="btn-secondaire u-aff-flex u-items-center u-justifie-center u-ecart-8" data-action="exclure" data-id="${def.id}">${exclu ? `${ICONES.cadenasOuvert} Débloquer cet exercice` : `${ICONES.cadenas} Bloquer cet exercice`}</button>
+    <div class="petit">${exclu ? 'Bloqué : il' : 'Une fois bloqué, il'} n'est plus proposé en Push, Pull ou Jambes, ni dans les listes d'exercices.</div>
   </main>`;
 }
 
@@ -243,5 +249,5 @@ export const actions = {
     d.exclus = d.exclus.includes(id) ? d.exclus.filter((x) => x !== id) : [...d.exclus, id];
     enregistrer();
   },
-  reinclure() { d.exclus = []; enregistrer(); toast('Tous les exercices sont à nouveau proposés'); return false; },
+  reinclure() { d.exclus = []; enregistrer(); toast('Tous les exercices sont débloqués'); return false; },
 };

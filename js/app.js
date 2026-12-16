@@ -26,6 +26,7 @@ import { actions as actionsReglages, ecranReglages, importerFichier } from './ec
 import { actions as actionsExercice, ecranExercice } from './ecrans/seance-exercice.js';
 import { actions as actionsFenetresSeance } from './ecrans/seance-fenetres.js';
 import { actions as actionsFin, ecranFin } from './ecrans/seance-fin.js';
+import { actions as actionsEtirements, ecranEtirements, ticEtirement } from './ecrans/etirements.js';
 import { actions as actionsRecup, ecranMaSeance, ecranRecup, tic } from './ecrans/seance-recup.js';
 import { d, definirRendu, ui } from './etat.js';
 import { listeFeuille, modalHtml } from './fenetres.js';
@@ -46,6 +47,7 @@ function rendre() {
   else if (ui.ecran === 'ma-seance' && d.enCours) html = ecranMaSeance();
   else if (ui.ecran === 'composer' && ui.compo) html = ecranComposer();
   else if (ui.ecran === 'perso' && ui.perso) html = ecranPerso();
+  else if (ui.ecran === 'etirements' && d.enCours && ui.etir) html = ecranEtirements();
   else if (ui.ecran === 'fin') html = ecranFin();
   else if (ui.ecran === 'progression') html = ecranProgression();
   else if (ui.ecran === 'exercices') html = ecranExercices();
@@ -75,17 +77,19 @@ function rendre() {
   if (ui.restaurerScroll != null) { window.scrollTo(0, ui.restaurerScroll); ui.restaurerScroll = null; }
   if (ui.ecran === 'recup') tic();
   if (ui.ecran === 'hyrox-seance') ticHyrox();
+  if (ui.ecran === 'etirements') ticEtirement();
 }
 definirRendu(rendre);
 
-// Fait avancer les minuteurs (récup et Hyrox) 4 fois par seconde. Indispensable : sans cette ligne,
+// Fait avancer les minuteurs (récup, Hyrox, étirements) 4 fois par seconde. Indispensable : sans cette ligne,
 // l'affichage ne bougeait qu'à chaque toucher (bug de la 0.4 à la 0.6, testé par tests/e2e/minuteur.py).
-setInterval(() => { tic(); ticHyrox(); }, 250);
+setInterval(() => { tic(); ticHyrox(); ticEtirement(); }, 250);
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
     tic();
     ticHyrox();
+    ticEtirement();
     garderEcranAllume();
   }
 });
@@ -106,7 +110,7 @@ const actionsNavigation = {
 };
 
 const actions = {
-  ...actionsNavigation, ...actionsComposition, ...actionsExercice, ...actionsRecup, ...actionsFin,
+  ...actionsNavigation, ...actionsComposition, ...actionsExercice, ...actionsRecup, ...actionsFin, ...actionsEtirements,
   ...actionsFenetresSeance, ...actionsProgression, ...actionsReglages, ...actionsHyrox, ...actionsHyroxSeance,
   ...actionsPlanning, ...actionsCircuit,
 };

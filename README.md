@@ -9,6 +9,9 @@ Appli web pour suivre mes séances de musculation sur iPhone.
 - Planning de la semaine : semaine type (Réglages), semaine modifiable, séances faites / prévues / pas faites
 - Séances enregistrées (« Mes séances ») et circuits Hyrox libres composés étape par étape
 - Poids tapé au clavier (virgule acceptée : disques de 1,25 kg) ; choix du prochain exercice pendant la récup (machine prise)
+- Pendant l'exercice : dernière série de la dernière fois et record ; barre d'avancement avec un trait par série
+- Cadenas dans l'onglet Exercices : un exercice bloqué n'est plus proposé
+- Étirements de fin de séance (muscu), choisis d'après les exercices faits : un à la fois, temps conseillé, chrono facultatif, « Passer » à tout moment
 - Fonctionne hors ligne une fois installée
 
 ## Installation sur iPhone
@@ -46,8 +49,8 @@ Pas d'outil de construction : du HTML, du CSS et du JavaScript en modules, lus t
 | `js/fenetres.js` | Registre des fenêtres qui s'ouvrent par-dessus l'écran : chaque écran déclare les siennes (`export const fenetres`) |
 | `js/carte-muscles.js` | Silhouettes face et dos de la carte des muscles travaillés |
 | `js/illustrations.js` | Schémas des exercices, dessinés par du code (muscle travaillé en rouge) |
-| `js/ecrans/` | Un fichier par écran (l'accueil « Ma semaine » est dans `accueil.js`) ou groupe d'écrans, avec les actions de ses boutons et ses fenêtres. Séance de musculation : `seance-exercice.js` (échauffement, exercice), `seance-recup.js` (récup, choix du suivant, « Ma séance »), `seance-fin.js`, `seance-fenetres.js` (réglages d'un exercice, saisie au clavier, note, gêne…). `planning.js` : fenêtre d'un jour, semaine type, « Mes séances » ; `circuit.js` : circuit Hyrox libre |
-| `js/metier/` | Calculs sans affichage, couverts par les tests : catalogue, progression, bilans (muscles, records, sauvegarde), règles de récup, erreurs à éviter et échauffements (`conseils.js`), Hyrox et circuits libres, planning de la semaine (`planning.js`), import, stockage |
+| `js/ecrans/` | Un fichier par écran (l'accueil « Ma semaine » est dans `accueil.js`) ou groupe d'écrans, avec les actions de ses boutons et ses fenêtres. Séance de musculation : `seance-exercice.js` (échauffement, exercice), `seance-recup.js` (récup, choix du suivant, « Ma séance »), `seance-fin.js`, `seance-fenetres.js` (réglages d'un exercice, saisie au clavier, note, gêne…), `etirements.js` (étirements avant d'enregistrer). `planning.js` : fenêtre d'un jour, semaine type, « Mes séances » ; `circuit.js` : circuit Hyrox libre |
+| `js/metier/` | Calculs sans affichage, couverts par les tests : catalogue, progression, bilans (muscles, records, sauvegarde), règles de récup, erreurs à éviter et échauffements (`conseils.js`), Hyrox et circuits libres, planning de la semaine (`planning.js`), étirements de fin de séance (`etirements.js`), import, stockage |
 | `css/style.css` | Rangé par écran (sommaire en tête) : bases, composants communs, fenêtres, thèmes, puis un bloc par écran et les classes utilitaires (`u-…`) |
 | `tests/*.test.js` | Tests des calculs : `npm test`. `code-mort.test.js` signale le code oublié (export ou action inutilisés, classe CSS sans élément, fichier absent de `sw.js`) |
-| `tests/e2e/` | Parcours complet dans un iPhone simulé (`parcours.py`, pour comparer deux versions) et test des minuteurs avec la vraie horloge (`minuteur.py` : récup, retour automatique à l'exercice, chrono Hyrox, étapes automatiques d'un circuit) |
+| `tests/e2e/` | Parcours complet dans un iPhone simulé (`parcours.py`, pour comparer deux versions) et test des minuteurs avec la vraie horloge (`minuteur.py` : récup, retour automatique à l'exercice, chrono Hyrox, étapes automatiques d'un circuit, chrono des étirements) et barre d'avancement de la séance (`barres.py`) |

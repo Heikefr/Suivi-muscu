@@ -16,6 +16,7 @@ import {
 import { EXERCICES, correspond, exo } from '../metier/donnees.js';
 import { chargeSerie, exoCourant, preparerExo, prochainIndex, recalculerPlan, terminer } from '../moteur/seance.js';
 import { aujourdhui, esc, lireNombre, mmss, nb } from '../outils.js';
+import { proposerEtirements } from './etirements.js';
 import { tuilesSuivant } from './seance-recup.js';
 
 /** Thème haltérophilie (orange) si l'exercice en cours en est un. */
@@ -47,7 +48,7 @@ function fenetreOptions() {
   const alts = EXERCICES.filter((x) => x.groupe === def.groupe && x.id !== def.id && !d.exclus.includes(x.id) && !dansSeance.includes(x.id));
   const fait = e.series.length;
   const bas = `${blocRecupExo(def)}
-    <button class="btn-secondaire" data-action="passer-exo">Passer cet exercice</button>
+    <button class="btn-secondaire" data-action="passer-exo">Passer : le faire en dernier</button>
     <button class="btn-principal" data-action="fermer">OK</button>`;
   const remplacer = (dessin) => (fait === 0 && alts.length ? `<div class="sur-titre">Remplacer par</div>${alts.map((a) => `<button class="choix u-hmin-52" data-action="remplacer" data-id="${a.id}">${dessin ? `<span class="mini-dessin">${illustration(a.dessin, a.nom, 40)}</span>` : ''}<span><span class="nom u-t-15">${esc(a.nom)}</span><span class="petit">${esc(infoExo(a.id))}</span></span></button>`).join('')}` : '');
   const btnCharge = (sens, aria, t) => `<button data-action="charge" data-d="${sens}" aria-label="${aria}">${t}</button>`;
@@ -227,11 +228,19 @@ export const actions = {
     enregistrer();
     ui.modal = null;
   },
+  // L'exercice passé repart en fin de séance : il reviendra après tous les autres (ou pas, si on termine avant).
   'passer-exo'() {
-    const suivant = prochainIndex(d.enCours.index);
+    const ec = d.enCours;
     ui.modal = null;
-    if (suivant < 0 || suivant === d.enCours.index) { terminer(); return false; }
-    d.enCours.index = suivant;
+    const [passe] = ec.exercices.splice(ec.index, 1);
+    ec.exercices.push(passe);
+    const suivant = prochainIndex(ec.exercices.length - 1);
+    if (suivant < 0) {
+      if (proposerEtirements()) return;
+      terminer();
+      return false;
+    }
+    ec.index = suivant;
     enregistrer();
   },
   'recup-exo'(el) {

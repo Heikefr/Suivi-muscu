@@ -1,6 +1,6 @@
 // Fonctionnement hors ligne (salle sans réseau).
 // Changer VERSION à chaque mise en ligne pour que le téléphone récupère la nouvelle version.
-const VERSION = 'suivi-muscu-0.10.0';
+const VERSION = 'suivi-muscu-0.11.0';
 const FICHIERS = [
   './',
   'index.html',
@@ -17,6 +17,7 @@ const FICHIERS = [
   'js/moteur/seance.js',
   'js/ecrans/accueil.js',
   'js/ecrans/circuit.js',
+  'js/ecrans/etirements.js',
   'js/ecrans/composition.js',
   'js/ecrans/hyrox-seance.js',
   'js/ecrans/hyrox.js',
@@ -30,6 +31,7 @@ const FICHIERS = [
   'js/metier/bilan.js',
   'js/metier/conseils.js',
   'js/metier/donnees.js',
+  'js/metier/etirements.js',
   'js/metier/hyrox.js',
   'js/metier/import.js',
   'js/metier/planning.js',

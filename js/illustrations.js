@@ -118,15 +118,17 @@ function pose(o) {
  * @param o.face        vers où regarde le ventre : [1,0] debout face à droite, [0,-1] allongé sur le dos…
  * @param o.pied        angle du pied proche (0 = à plat vers la droite), null = pas de pied
  * @param o.pied2       idem pour le pied éloigné
+ * @param o.musclesLoin muscles des membres éloignés, s'ils diffèrent (étirement d'un seul côté)
  */
 function profil(P, o = {}) {
   const mus = new Set(o.muscles || []);
+  const musLoin = new Set(o.musclesLoin || o.muscles || []);
   const face = o.face || [1, 0];
   const dos = [-face[0], -face[1]];
   const s = [];
 
   // --- Jambe : cuisse + tibia + pied, puis ses muscles ---
-  const jambe = (g, p, couleur, anglePied) => {
+  const jambe = (g, p, couleur, anglePied, mus) => {
     s.push(trait([P.h, g, p], couleur, EP.jambe));
     if (anglePied !== null) s.push(trait([p, vers(p, anglePied ?? (face[0] < 0 ? 180 : 0), 9)], couleur, 7));
     // L'arrière de la cuisse est du côté où part le tibia (le genou plie vers l'arrière).
@@ -140,7 +142,7 @@ function profil(P, o = {}) {
   };
 
   // --- Bras : bras + avant-bras, puis ses muscles ---
-  const bras = (c, m, couleur, detoure) => {
+  const bras = (c, m, couleur, detoure, mus) => {
     if (detoure) s.push(trait([P.e, c, m], F, EP.bras + 5)); // liseré sombre : le bras se détache du buste
     s.push(trait([P.e, c, m], couleur, EP.bras));
     // Le biceps est du côté vers lequel l'avant-bras se replie.
@@ -151,8 +153,8 @@ function profil(P, o = {}) {
   };
 
   // 1. Membres du côté éloigné, derrière le buste
-  if (P.g2) jambe(P.g2, P.p2, C2, o.pied2);
-  if (P.c2) bras(P.c2, P.m2, C2, false);
+  if (P.g2) jambe(P.g2, P.p2, C2, o.pied2, musLoin);
+  if (P.c2) bras(P.c2, P.m2, C2, false, musLoin);
 
   // 2. Buste et ses muscles
   s.push(trait([P.e, P.h], C, EP.torse));
@@ -171,8 +173,8 @@ function profil(P, o = {}) {
   s.push(rond(P.t, EP.tete, `fill="${C}"`));
 
   // 4. Jambe puis bras du côté proche, devant le buste
-  jambe(P.g, P.p, C, o.pied);
-  if (!o.sansBras) bras(P.c, P.m, C, true);
+  jambe(P.g, P.p, C, o.pied, mus);
+  if (!o.sansBras) bras(P.c, P.m, C, true, mus);
   if (mus.has('epaule')) s.push(rond(P.e, 5.2, `fill="${M}"`));
   if (mus.has('epaule-arriere')) s.push(rond(vers(P.e, Math.atan2(dos[1], dos[0]) * 180 / Math.PI, 3), 4.6, `fill="${M}"`));
   return s.join('');
@@ -695,6 +697,83 @@ schema('h-emom', () => rond([80, 88], 50, `stroke="${C}" stroke-width="5"`) + tr
 // =====================================================================
 // Ce que le reste de l'appli utilise
 // =====================================================================
+
+
+// ---------- Étirements (fin de séance) ----------
+/** Coude placé pour que la main touche `cible` (bras de longueurs L.bras + L.avant). sens = ±1 : de quel côté plie le coude. */
+function atteindre(e, cible, sens = 1) {
+  const d = Math.min(Math.hypot(cible[0] - e[0], cible[1] - e[1]), L.bras + L.avant - 0.5);
+  const vise = (Math.atan2(cible[1] - e[1], cible[0] - e[0]) * 180) / Math.PI;
+  const ouverture = (Math.acos((L.bras ** 2 + d ** 2 - L.avant ** 2) / (2 * L.bras * d)) * 180) / Math.PI;
+  const c = vers(e, vise + sens * ouverture, L.bras);
+  return { c, m: vers(c, (Math.atan2(cible[1] - c[1], cible[0] - c[0]) * 180) / Math.PI, L.avant) };
+}
+const mur = (x) => bati([x, 14], [x, SOL]);
+
+// Push
+schema('etir-pecs', () => {
+  const P = pose({ h: [86, 0], auSol: true, bras: 180, avant: -90, cuisse2: 96 });
+  return sol + mur(P.c[0] - 6) + profil(P, { muscles: ['pecs', 'epaule'] }) + detail(arc([112, 62], [112, 88], -10));
+});
+schema('etir-epaule', () => {
+  const f = deFace({ cx: 80, ye: 58, bras: 176, avant: 180, brasG: 74, avantG: -142, muscles: ['epaule-d'] });
+  return sol + f.svg;
+});
+schema('etir-triceps', () => {
+  const f = deFace({ cx: 80, ye: 58, bras: -80, avant: 128, brasG: 86, avantG: 88, muscles: [] });
+  // Triceps du bras levé seulement.
+  return sol + f.svg + bande([97, 59], f.cD, 0.22, 0.86, -1, 1.5, 4.6);
+});
+schema('etir-poitrine', () => {
+  const P = pose({ h: [80, 0], auSol: true, torse: -95, bras: 122, avant: 150, bras2: 128, avant2: 152, teteAngle: -84 });
+  return sol + profil(P, { muscles: ['pecs', 'epaule'] });
+});
+
+// Pull
+schema('etir-dorsaux', () => {
+  const P = pose({ h: [54, 0], auSol: true, torse: 4, bras: -2, avant: -2, teteAngle: 20 });
+  return sol + bati([P.m[0] + 3, P.m[1] - 6], [P.m[0] + 3, SOL]) + profil(P, { muscles: ['dorsaux'], face: [0, 1] });
+});
+schema('etir-biceps', () => {
+  const P = pose({ h: [88, 0], auSol: true, bras: 174, avant: 174, cuisse2: 96 });
+  return sol + mur(P.m[0] - 4) + profil(P, { muscles: ['biceps', 'avant-bras'] });
+});
+schema('etir-haut-dos', () => {
+  const P = pose({ h: [68, 0], auSol: true, torse: -80, bras: -4, avant: 2, teteAngle: -50, cuisse: 84, tibia: 96 });
+  return sol + profil(P, { muscles: ['trapezes', 'dorsaux'] });
+});
+schema('etir-enfant', () => {
+  // Bras dessinés « côté éloigné » : la tête passe devant, comme dans la vraie posture.
+  const P = pose({ h: [42, 121], torse: 16, cuisse: 46, tibia: 180, bras2: 8, avant2: 10, teteAngle: 36 });
+  return sol + profil(P, { muscles: ['dorsaux', 'lombaires'], face: [0, 1], pied: 180, sansBras: true });
+});
+
+// Jambes
+schema('etir-quadri', () => {
+  const P = pose({ h: [80, 0], auSol: true, cuisse: 116, tibia: -96, cuisse2: 90, tibia2: 90, bras2: 70, avant2: 40 });
+  const b = atteindre(P.e, [P.p[0] + 2, P.p[1] + 4], -1);
+  Object.assign(P, b);
+  return sol + profil(P, { muscles: ['quadriceps'], musclesLoin: [], pied: null });
+});
+schema('etir-ischios', () => {
+  const P = pose({ h: [58, 0], auSol: true, torse: -38, cuisse: 18, tibia: 14, cuisse2: 92, tibia2: 90, bras: 32, avant: 26 });
+  return sol + coussin([104, P.p[1] + 9], [150, P.p[1] + 9], 7) + bati([140, P.p[1] + 12], [140, SOL])
+    + profil(P, { muscles: ['ischios'], musclesLoin: [], pied: -70 });
+});
+schema('etir-fessiers', () => {
+  const P = pose({ h: [74, 136], torse: 180, cuisse: -118, tibia: -2, cuisse2: 2, tibia2: 0 });
+  const b = atteindre(P.e, [P.g[0] + 2, P.g[1] - 2], 1);
+  Object.assign(P, b);
+  return sol + profil(P, { muscles: ['fessiers', 'ischios'], musclesLoin: [], face: [0, -1], pied: -60, pied2: -90 });
+});
+schema('etir-mollets', () => {
+  const P = pose({ h: [74, 0], auSol: true, torse: -62, cuisse: 116, tibia: 116, cuisse2: 66, tibia2: 104, bras: -14, avant: -8 });
+  return sol + mur(P.m[0] + 5) + profil(P, { muscles: ['mollets'], musclesLoin: [], pied: 0, pied2: 0 });
+});
+schema('etir-psoas', () => {
+  const P = pose({ h: [74, 0], auSol: true, torse: -88, cuisse: 122, tibia: 178, cuisse2: 30, tibia2: 90, bras: 70, avant: 20 });
+  return sol + profil(P, { muscles: ['quadriceps'], musclesLoin: [], pied: 180, pied2: 0 });
+});
 
 /**
  * Renvoie le SVG d'un schéma.
