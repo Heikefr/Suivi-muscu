@@ -1,6 +1,6 @@
 """Barre d'avancement en haut de la séance : est-ce qu'elle suit bien la séance ?
 
-Une barre par exercice, découpée en un trait par série (prévue ou ajoutée).
+Une barre d'haltères : un groupe par exercice, un disque par série (prévue ou ajoutée).
 Chaque scénario joue une vraie séance dans un iPhone simulé et lit la barre à l'écran
 après chaque geste. Deux vérifications :
   1. cohérence : pour chaque exercice, autant de traits que de séries prévues (ou faites,
@@ -60,7 +60,7 @@ class Seance:
         return self.pg.inner_text('h1')
 
     def ligne_haut(self):
-        return self.pg.inner_text('.sur-titre >> nth=0')
+        return self.pg.get_attribute('.barres', 'aria-label')
 
     def verifier(self, etape, attendu=None, photo=False):
         """Lit la barre (écran exercice) et la compare aux données et à l'attendu."""
@@ -118,13 +118,13 @@ class Seance:
         """Valide une série, puis termine la récup (retour à l'écran exercice si la séance continue)."""
         pg = self.pg
         if pg.locator('.choix-reps').count():  # haltérophilie
-            if pg.locator('.lien-chiffre:has-text("À choisir")').count():
-                pg.click('.lien-chiffre')
+            if pg.locator('.valeur-saisie:has-text("À choisir")').count():
+                pg.click('.valeur-saisie')
                 pg.fill('#saisie-valeur', '40')
                 pg.click('.feuille [data-action="saisie-ok"]')
             pg.click('.choix-reps button.on')
         else:
-            if pg.locator('.reglage .valeur-saisie:has-text("À choisir")').count():
+            if pg.locator('.valeur-saisie:has-text("À choisir")').count():
                 for _ in range(4):
                     pg.click('.reglage [aria-label="Plus lourd"]')
             pg.click('[data-action="valider"]')
@@ -187,7 +187,7 @@ with sync_playwright() as p:
     s = Seance(contexte(), '2 Machine prise')
     s.demarrer('push'); s.passer_chauffe()
     n = len(s.etat()['exercices'])
-    s.pg.click('.btn-machine')
+    s.pg.click('[data-action="changer-exo"]')
     s.pg.click('.feuille .tuile-suivant[data-i="2"]')
     s.verifier('3e exercice choisi', attendu(n, []), photo=True)
     s.finir_exo()
@@ -341,16 +341,28 @@ with sync_playwright() as p:
     h = pg.evaluate("JSON.parse(localStorage.getItem('suivi-muscu')).enCoursHyrox")
     blocs = [b['nom'] for b in h['blocs']]
     etapes = sum(len(b['etapes']) * b.get('tours', 1) for b in h['blocs'])
-    lire = lambda: pg.eval_on_selector_all('.barres-h > div', 'els => els.map(e => e.className || "-")')
+    lire = lambda: pg.eval_on_selector_all('.barres > div', 'els => els.map(e => [e.querySelectorAll("i.fait").length, e.querySelectorAll("i").length, e.className === "encours"])')
+
+    def attendus(hh):
+        """Disques attendus par bloc : un par tour ; un seul pour l'échauffement et le retour au calme ; sinon un par étape hors repos."""
+        res = []
+        for i, b in enumerate(hh['blocs']):
+            annexe = b['nom'] in ('Échauffement', 'Retour au calme')
+            efforts = lambda n: sum(1 for e in b['etapes'][:n] if not e.get('repos'))
+            total = b['tours'] if b['tours'] > 1 else 1 if annexe else max(1, efforts(len(b['etapes'])))
+            ici = i == hh['b']
+            faits = total if i < hh['b'] else 0 if not ici else hh['t'] if b['tours'] > 1 else 0 if annexe else efforts(hh['e'])
+            res.append([faits, total, ici])
+        return res
+
     vus = []
     for _ in range(400):
         if not pg.locator('#h-temps').count():
             break
         hh = pg.evaluate("JSON.parse(localStorage.getItem('suivi-muscu')).enCoursHyrox")
         b = lire()
-        ok = len(b) == len(hh['blocs']) and all((x == 'fait') == (i < hh['b']) and (x == 'encours') == (i == hh['b']) for i, x in enumerate(b))
-        if not ok:
-            resultats.append(('12 Hyrox', f"bloc {hh['b']}", False, ' '.join(b)))
+        if b != attendus(hh):
+            resultats.append(('12 Hyrox', f"bloc {hh['b']}, tour {hh['t'] + 1}", False, f"{traits(b)} | attendu : {traits(attendus(hh))}"))
         vus.append(hh['b'])
         if pg.locator('[data-action="etape-ok"]').count():
             pg.wait_for_timeout(720)  # un double appui est ignoré pendant 0,7 s
@@ -360,7 +372,7 @@ with sync_playwright() as p:
         else:
             break
     changements = sum(1 for a, b in zip(vus, vus[1:]) if a != b)
-    resultats.append(('12 Hyrox', 'Force Hyrox', True, f"{len(blocs)} morceaux ({', '.join(blocs)}) pour {etapes} étapes : la barre avance {changements} fois en {len(vus)} gestes"))
+    resultats.append(('12 Hyrox', 'Force Hyrox', True, f"{traits(b)} ({', '.join(blocs)}) pour {etapes} étapes : la barre avance {changements} fois en {len(vus)} gestes"))
     pg.close()
 
     # Circuit libre : 3 étapes, 3 tours.
@@ -377,7 +389,7 @@ with sync_playwright() as p:
     pg.wait_for_selector('#h-temps')
     pg.screenshot(path=f'{SORTIE}/12-circuit.png', clip={'x': 0, 'y': 0, 'width': 390, 'height': 260})
     b = lire()
-    resultats.append(('12 Circuit', '3 étapes × 3 tours', True, f"{len(b)} morceau(x) : {' '.join(b)}"))
+    resultats.append(('12 Circuit', '3 étapes, 5 tours', b == [[0, 5, True]], traits(b)))
     pg.close()
 
     nav.close()

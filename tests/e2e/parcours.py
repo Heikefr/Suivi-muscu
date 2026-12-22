@@ -37,13 +37,19 @@ erreurs, etapes = [], {}
 def photo(pg, nom):
     """Enregistre la capture et le HTML de l'écran courant."""
     n = f'{len(etapes) + 1:02d}-{nom}'
-    pg.wait_for_timeout(350)  # laisse passer les animations
+    pg.wait_for_timeout(450)  # laisse passer les animations
     etapes[n] = pg.inner_html('#app')
     pg.screenshot(path=f'{SORTIE}/{n}.png', full_page=True)
 
 
+def pret(pg):
+    """Attend la fin des animations : le disque qui glisse sur la barre, la fenêtre qui se ferme."""
+    pg.wait_for_function("!document.querySelector('#app.fige, .voile.ferme')")
+
+
 def un_pas(pg):
     """Fait avancer la séance d'un geste (valider, passer la récup, choisir une charge…)."""
+    pret(pg)
     if pg.locator('[data-action="terminer-seance"]').count():
         pg.click('[data-action="terminer-seance"]')
     elif pg.locator('[data-action="etir-suivant"]').count():  # étirements de fin de séance
@@ -65,6 +71,7 @@ def un_pas(pg):
 def finir_seance(pg):
     """Valide toutes les séries jusqu'à l'écran de fin."""
     for _ in range(120):
+        pret(pg)
         if pg.locator('text=Séance terminée').count():
             return
         un_pas(pg)
@@ -148,14 +155,14 @@ with sync_playwright() as p:
     pg.click('[data-action="ajout-serie"]')
     photo(pg, 'exercice')
     # Poids tapé au clavier (disques de 1,25 kg)
-    pg.click('.reglage .valeur-saisie')
+    pg.click('.valeur-saisie')
     pg.fill('#saisie-valeur', '21,25')
     photo(pg, 'saisie-charge')
     pg.press('#saisie-valeur', 'Enter')
     if not pg.locator('.reglage .valeur-saisie[aria-label="Taper la charge : 21,25 kg"]').count():
         erreurs.append('poids tapé : 21,25 kg non affiché')
     # Machine prise : un autre exercice de la séance, puis on revient
-    pg.click('.btn-machine')
+    pg.click('[data-action="changer-exo"]')
     photo(pg, 'machine-prise')
     pg.click('.feuille .tuile-suivant >> nth=0')
     if pg.locator('h1:has-text("Tirage vertical")').count():
@@ -173,6 +180,14 @@ with sync_playwright() as p:
     pg.click('[data-action="valider"]')
     pg.wait_for_selector('#temps')
     photo(pg, 'recup')
+    # Série mal tapée : on la corrige, puis on vérifie ce qui est enregistré
+    pg.click('[data-action="corriger-serie"]')
+    pg.click('.feuille [aria-label="Plus"]')
+    photo(pg, 'corriger-serie')
+    pg.click('[data-action="corriger-ok"]')
+    faite = pg.evaluate("JSON.parse(localStorage.getItem('suivi-muscu')).enCours.exercices[0]")
+    if faite['series'][0]['reps'] != faite['reps'] + 1:
+        erreurs.append('série corrigée : une rep de plus attendue')
     pg.click('[data-action="gene"]')
     pg.click('.feuille .puce:has-text("Épaule")')
     pg.fill('#gene-note', 'Pincement en bas du mouvement')
@@ -198,7 +213,7 @@ with sync_playwright() as p:
     photo(pg, 'terminer-avant-la-fin')
     pg.click('.feuille >> text=Terminer et enregistrer')
     # Étirements proposés avant d'enregistrer : chrono facultatif, suivant, puis « Passer ».
-    pg.wait_for_selector('.barres-etir')
+    pg.wait_for_selector('#etir-chrono')
     photo(pg, 'etirements')
     pg.click('[data-action="etir-chrono"]')
     photo(pg, 'etirements-chrono')
@@ -233,12 +248,13 @@ with sync_playwright() as p:
     pg.click('[data-action="chauffe-passer"]')
     pg.wait_for_selector('.choix-reps')
     photo(pg, 'haltero-sans-record')
-    pg.click('.lien-chiffre')
+    pg.click('.valeur-saisie')
     pg.fill('#saisie-valeur', '41,5')
     pg.click('.feuille [data-action="saisie-ok"]')
     photo(pg, 'haltero-charge-tapee')
     # Jusqu'à la fin du premier exercice : choix du suivant pendant la récup
     for _ in range(40):
+        pret(pg)
         if pg.locator('.tuile-suivant').count():
             break
         un_pas(pg)
@@ -281,6 +297,9 @@ with sync_playwright() as p:
     pg.click('[data-action="circuit-go"]')
     pg.wait_for_selector('#h-temps')
     photo(pg, 'circuit-seance')
+    pg.click('.suite-h')
+    photo(pg, 'circuit-toutes-les-etapes')
+    pg.click('.feuille >> text=Fermer')
     pg.click('[data-action="etape-ok"]')
     pg.click('.btn-terminer')
     photo(pg, 'circuit-terminer')
@@ -299,11 +318,23 @@ with sync_playwright() as p:
     # --- Progression et catalogue ---
     pg.click('.nav >> text=Progression')
     photo(pg, 'progression')
+    pg.click('[data-action="choisir-prog"]')
+    photo(pg, 'progression-choix')
+    pg.click('.feuille button.choix >> nth=0')
+    pg.click('[data-action="historique"]')
+    photo(pg, 'historique')
+    pg.click('.puce:has-text("Hyrox")')
+    if pg.locator('.choix[data-action="voir-seance"]').count() != 1:
+        erreurs.append('historique : une seule séance Hyrox attendue')
+    pg.click('[aria-label="Retour"]')
     pg.click('button.choix:has-text("Mes records")')
     photo(pg, 'records')
     pg.click('[aria-label="Retour"]')
     pg.click('.nav >> text=Exercices')
     photo(pg, 'exercices')
+    pg.click('.puce:has-text("Biceps")')
+    photo(pg, 'exercices-biceps')
+    pg.click('.puce:has-text("Tous")')
     # Cadenas : bloquer un exercice, puis le débloquer depuis sa fiche.
     pg.click('[aria-label="Bloquer Développé couché barre"]')
     photo(pg, 'exercices-bloque')
@@ -362,7 +393,7 @@ with sync_playwright() as p:
     pg.wait_for_selector('text=Semaine 1 sur')
     pg.wait_for_timeout(3200)  # le message « Plan créé » disparaît
     photo(pg, 'hyrox-plan')
-    pg.click('text=Voir tout le plan')
+    pg.click('[data-action="voir-plan"] >> text=Tout le plan')
     photo(pg, 'hyrox-tout-le-plan')
     pg.click('.feuille >> text=Fermer')
     pg.click('.nav >> text=Semaine')

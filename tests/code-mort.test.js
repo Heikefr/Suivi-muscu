@@ -87,7 +87,7 @@ test('chaque icône sert', () => {
 
 const CSS = lire('css/style.css').replace(/\/\*[\s\S]*?\*\//g, '');
 // Classes fabriquées par le code (`prevu-${…}`) : introuvables telles quelles dans le texte.
-const CLASSES_CALCULEES = ['prevu-muscu', 'prevu-hyrox'];
+const CLASSES_CALCULEES = ['prevu-muscu', 'prevu-hyrox', 'roule-haut', 'roule-bas'];
 
 test('chaque classe CSS est utilisée par un écran', () => {
   const balisage = TOUT_JS + lire('index.html');

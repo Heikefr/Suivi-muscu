@@ -640,8 +640,8 @@ schema('push-press', () => {
 
 // ---------- Hyrox ----------
 schema('h-course', () => {
-  const P = pose({ h: [76, 0], torse: -78, cuisse: 36, tibia: 108, cuisse2: 138, tibia2: 204, bras: 128, avant: 38, bras2: 46, avant2: -44, auSol: true });
-  return sol + profil(P, { muscles: [], pied2: 250 }) + detail(trait([[18, 70], [38, 70]], A, 2.8) + trait([[12, 88], [34, 88]], A, 2.8) + trait([[20, 106], [36, 106]], A, 2.8));
+  const P = pose({ h: [74, 0], torse: -76, cuisse: 32, tibia: 102, cuisse2: 126, tibia2: 179, bras: 130, avant: 40, bras2: 44, avant2: -46, auSol: true });
+  return sol + profil(P, { muscles: [], pied2: 114 }) + detail(trait([[18, 70], [38, 70]], A, 2.8) + trait([[12, 88], [34, 88]], A, 2.8) + trait([[20, 106], [36, 106]], A, 2.8));
 });
 schema('h-ski', () => {
   const P = pose({ h: [54, 0], torse: -62, cuisse: 80, tibia: 98, bras: 44, avant: 78, auSol: true });

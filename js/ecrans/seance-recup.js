@@ -6,21 +6,34 @@
 // exercice en tuiles à la fin d'un exercice, ou propositions quand tout est fait.
 // =====================================================================
 
+import { vague } from '../animations.js';
 import { ICONES, chargeTexte, cibleTexte, estHaltero, nomExo } from '../commun.js';
-import { clignoter, d, enregistrer, toast, ui } from '../etat.js';
+import { d, enregistrer, toast, ui } from '../etat.js';
 import { illustration } from '../illustrations.js';
 import { LIBELLES_ZONE, erreurAEviter } from '../metier/conseils.js';
 import { EXERCICES, exo } from '../metier/donnees.js';
 import { ajouterExo, allerExo, chargeSerie, exoCourant, ficheDe, finRecup, terminer } from '../moteur/seance.js';
-import { aujourdhui, esc, mmss } from '../outils.js';
+import { aujourdhui, esc, mmss, nb } from '../outils.js';
 import { proposerEtirements } from './etirements.js';
 import { resumeSeries } from './seance-fin.js';
 
-/** Résumé d'une série prévue : « Série 2 sur 4 · 60 kg · 8 à 10 reps ». */
-function texteSerieSuivante(e, def) {
-  const charge = chargeSerie(e, e.series.length);
-  const obj = e.cible.repsMin === e.cible.repsMax ? e.cible.repsMin : `${e.cible.repsMin} à ${e.cible.repsMax}`;
-  return `Série ${e.series.length + 1} sur ${e.cible.series}${def.poidsDuCorps ? '' : ` · ${chargeTexte(charge, def)}`} · ${obj} ${def.unite === 's' ? 's' : 'reps'}`;
+/** Charge et objectif de la prochaine série : « 22 kg × 8 à 10 », « 8 à 12 reps », « 30 à 45 s ». */
+function objectifSerie(e, def) {
+  const charge = def.poidsDuCorps ? null : chargeSerie(e, e.series.length);
+  const n = e.cible.repsMin === e.cible.repsMax ? e.cible.repsMin : `${e.cible.repsMin} à ${e.cible.repsMax}`;
+  return charge ? `${nb(charge)} kg × ${n}` : `${n} ${def.unite === 's' ? 's' : 'reps'}`;
+}
+
+/** Fin de la récup : la vague annonce la prochaine série (ou le prochain exercice). */
+function annoncerSuite(r) {
+  const e = exoCourant();
+  const def = ficheDe(e);
+  const theme = estHaltero(def) ? 'theme-haltero' : '';
+  const haut = d.recupAuto ? "C'est reparti" : 'Récup terminée';
+  const serie = `Série ${e.series.length + 1}`;
+  if (r.finSeance) vague({ haut: 'Récup terminée', titre: 'Bravo', bas: 'Tous tes exercices sont faits', theme });
+  else if (e === d.enCours.exercices[r.exoIndex]) vague({ haut, titre: serie, bas: objectifSerie(e, def), theme });
+  else vague({ haut, titre: def.nom, bas: `${serie}, ${objectifSerie(e, def)}`, theme });
 }
 
 /**
@@ -56,8 +69,8 @@ export function ecranRecup() {
   // Conseils : ceux de l'exercice de la prochaine série (le même, sauf après sa dernière série).
   const defConseil = r.finSeance ? defFait : def;
   const conseils = `<div class="carte pile u-ecart-8">
-    <div class="sur-titre">Conseils · ${esc(defConseil.nom)}</div>
-    <div class="u-t-15 u-interligne-1-45">${esc(defConseil.conseil)}</div>
+    <div class="u-gras-700 u-t-18">${esc(defConseil.nom)}</div>
+    <div class="u-t-16 u-interligne-1-45">${esc(defConseil.conseil)}</div>
     ${erreurAEviter(defConseil.id) ? `<div class="a-eviter"><strong>À éviter :</strong> ${esc(erreurAEviter(defConseil.id))}</div>` : ''}
   </div>`;
 
@@ -65,64 +78,63 @@ export function ecranRecup() {
   let suite;
   if (r.finSeance) {
     const sug = suggestionsFin();
-    suite = `<div class="carte pile u-ecart-10">
-      <div class="u-gras-700 u-t-16">Tous les exercices prévus sont faits</div>
-      ${sug.length ? `<div class="petit">Tu as encore de l'énergie ? Enchaîne avec :</div>
-      ${sug.map((x) => `<button class="choix u-hmin-56" data-action="ajouter-seance" data-id="${x.id}">
-        <span class="mini-dessin">${illustration(x.dessin, x.nom, 40)}</span>
-        <span><span class="nom u-t-15">${esc(x.nom)}</span><span class="petit">${esc(x.muscles)}</span></span>${ICONES.plus}</button>`).join('')}` : ''}
+    suite = `<button class="btn-principal" data-action="terminer-seance">Terminer la séance</button>
+    <div class="pile u-ecart-4">
+      <h2>Tous les exercices sont faits</h2>
+      ${sug.length ? `<div class="petit">Encore de l'énergie ? Enchaîne avec :</div>
+      ${sug.map((x) => `<button class="choix" data-action="ajouter-seance" data-id="${x.id}">
+        <span class="mini-dessin">${illustration(x.dessin, x.nom, 60)}</span>
+        <span><span class="nom">${esc(x.nom)}</span><span class="petit">${esc(x.muscles)}</span></span>${ICONES.plus}</button>`).join('')}` : ''}
       <button class="btn-lien" data-action="ajout-seance">Choisir dans tous les exercices</button>
-    </div>
-    <button class="btn-principal" data-action="terminer-seance">Terminer la séance</button>`;
+    </div>`;
   } else if (exoTermine) {
     // Fin d'un exercice : on choisit le suivant pendant la récup (machine prise…).
-    suite = `<div class="pile u-ecart-8">
-      <h2 class="u-t-20">Choisis le suivant</h2>
-      <div class="petit">Machine prise ? Touche un autre exercice. Sans choix, « Suivant » démarre à la fin de la récup.</div>
+    suite = `<div class="pile">
+      <h2>Choisis le suivant</h2>
+      <div class="petit">Sans choix, « Suivant » démarre à la fin de la récup.</div>
       ${tuilesSuivant(d.enCours.index)}
     </div>`;
   } else {
-    suite = `<div class="carte ligne u-ecart-12 suite">
-      <span class="mini-dessin">${illustration(def.dessin, def.nom, 40)}</span>
-      <span class="pile u-ecart-2 u-flex-1">
-        <span class="petit">${exoTermine ? 'Exercice suivant' : 'Ensuite'}</span>
-        <span class="u-gras-600">${e === exoFait ? '' : `${esc(def.nom)} · `}${esc(texteSerieSuivante(e, def))}</span>
-      </span>
+    // Même exercice : « Série 3 » et son poids ; un autre (repris en route) : son nom.
+    const meme = e === exoFait;
+    const charge = def.poidsDuCorps ? null : chargeSerie(e, e.series.length);
+    suite = `<div class="ensuite">
+      <div class="pile u-ecart-6"><div class="sur-titre">Ensuite</div><div class="quoi ${meme ? '' : 'long'}">${meme ? `Série ${e.series.length + 1}` : esc(def.nom)}</div></div>
+      <div class="quoi">${charge ? `${nb(charge)} kg` : `${e.cible.repsMin} ${def.unite === 's' ? 's' : 'reps'}`}</div>
     </div>`;
   }
 
-  return `<main class="ecran ${theme} u-ecart-18">
+  return `<main class="ecran ${theme}">
     <div class="ligne">
-      <div class="pile u-ecart-6 u-flex-1">
-        <div class="sur-titre">${esc(defFait.nom)} · série ${r.serieIndex + 1} validée</div>
-        <h1 class="u-t-26" id="recup-titre">Récupération</h1>
-      </div>
+      <h1 class="u-flex-1 u-t-28" id="recup-titre">Récupération</h1>
       ${r.finSeance ? '' : '<button class="btn-terminer" data-action="fin-anticipee">Terminer</button>'}
       <button class="btn-icone" data-action="ma-seance" aria-label="Ma séance : tous les exercices">${ICONES.tuiles}</button>
     </div>
-    <div class="minuteur">
-      <svg aria-hidden="true" width="240" height="240" viewBox="0 0 240 240" fill="none">
-        <circle cx="120" cy="120" r="106" stroke="var(--carte2)" stroke-width="12"></circle>
-        <circle id="anneau" class="anneau" cx="120" cy="120" r="106" stroke="var(--accent)" stroke-width="12" stroke-linecap="round" stroke-dasharray="666 666" transform="rotate(-90 120 120)"></circle>
+    <div class="minuteur ${exoTermine ? 'reduit' : ''}">
+      <svg aria-hidden="true" viewBox="0 0 356 356" fill="none">
+        <circle cx="178" cy="178" r="150" stroke="var(--creux)" stroke-width="52"></circle>
+        <circle id="anneau" class="anneau" cx="178" cy="178" r="150" stroke="var(--accent)" stroke-width="52" stroke-dasharray="942.5 942.5"></circle>
+        <circle cx="178" cy="178" r="163" stroke="#000" stroke-opacity=".16" stroke-width="2"></circle>
       </svg>
       <div class="centre" role="timer" aria-live="off">
         <div class="temps" id="temps">${mmss(r.duree)}</div>
-        <div class="petit" id="temps-sous">sur ${mmss(r.duree)}</div>
+        <div class="petit" id="temps-sous"></div>
       </div>
     </div>
     <div class="grille3">
       <button class="btn-secondaire" data-action="ajuster" data-d="-15">− 15 s</button>
+      ${r.finSeance ? '<span></span>' : '<button class="btn-secondaire" data-action="fin-recup" aria-label="Passer la récup">Passer</button>'}
       <button class="btn-secondaire" data-action="ajuster" data-d="15">+ 15 s</button>
-      ${r.finSeance ? '<span></span>' : '<button class="btn-secondaire" data-action="fin-recup">Passer la récup</button>'}
     </div>
-    ${exoTermine && !r.finSeance ? suite : ''}
-    <div class="carte pile u-ecart-12 u-pad-16">
-      <div class="u-t-15 u-gras-600">Comment était cette série&nbsp;?</div>
-      <div class="grille3 choix-ressenti u-ecart-8">${btnR('facile', 'Facile')}${btnR('correct', 'Correct')}${btnR('dur', 'Dur')}</div>
-      <div class="petit">Facultatif. Sert à ajuster le poids conseillé de la prochaine séance.</div>
-      <button class="btn-lien lien-gene ${geneDuJour ? 'notee' : ''}" data-action="gene" data-id="${defFait.id}">${geneDuJour ? `Gêne notée ${esc(LIBELLES_ZONE[alerte.zone] || '')} · modifier` : 'Signaler une douleur ou une gêne'}</button>
+    ${suite}
+    <div class="pile">
+      <div class="sur-titre">Comment était la série ${r.serieIndex + 1}${exoTermine ? ` de ${esc(defFait.nom)}` : ''}&nbsp;?</div>
+      <div class="grille3 choix-ressenti">${btnR('facile', 'Facile')}${btnR('correct', 'Correct')}${btnR('dur', 'Dur')}</div>
+      <div class="liens-seance">
+        <button class="btn-lien" data-action="corriger-serie" data-e="${r.exoIndex}" data-i="${r.serieIndex}">Corriger la série</button>
+        <button class="btn-lien lien-gene ${geneDuJour ? 'notee' : ''}" data-action="gene" data-id="${defFait.id}">${geneDuJour ? `Gêne notée ${esc(LIBELLES_ZONE[alerte.zone] || '')}` : 'Signaler une gêne'}</button>
+      </div>
     </div>
-    ${exoTermine && !r.finSeance ? '' : suite}
     ${conseils}
   </main>`;
 }
@@ -138,10 +150,10 @@ export function tuilesSuivant(choisi, exclure = -1) {
     if (n >= x.cible.series || i === exclure) return '';
     const def = ficheDe(x);
     const reste = x.cible.series - n;
-    const detail = `${reste} série${reste > 1 ? 's' : ''}${n ? ` restante${reste > 1 ? 's' : ''}` : ''} · ${x.cible.repsMin === x.cible.repsMax ? x.cible.repsMin : `${x.cible.repsMin} à ${x.cible.repsMax}`} ${def.unite === 's' ? 's' : 'reps'}`;
+    const detail = `${reste} série${reste > 1 ? 's' : ''}${n ? ` restante${reste > 1 ? 's' : ''}` : ''}, ${x.cible.repsMin === x.cible.repsMax ? x.cible.repsMin : `${x.cible.repsMin} à ${x.cible.repsMax}`} ${def.unite === 's' ? 's' : 'reps'}`;
     return `<button class="tuile tuile-suivant ${i === choisi ? 'choisi' : ''}" data-action="choisir-suivant" data-i="${i}" aria-pressed="${i === choisi}">
       ${i === choisi ? '<span class="badge">Suivant</span>' : ''}
-      <span class="dessin-tuile">${illustration(def.dessin, def.nom, 52)}</span>
+      <span class="dessin-tuile">${illustration(def.dessin, def.nom, 72)}</span>
       <span class="nom">${esc(def.nom)}</span>
       <span class="petit">${esc(detail)}</span>
     </button>`;
@@ -162,10 +174,11 @@ export function ecranMaSeance() {
     const total = x.cible.series;
     const etat = n >= total ? 'faite' : i === ec.index ? 'encours' : n ? 'entamee' : '';
     const badge = n >= total ? `${ICONES.coche} Fait` : i === ec.index ? 'En cours' : n ? `${n}/${total} séries` : 'À faire';
-    const detail = n >= total ? resumeSeries(x.series, def) : `${cibleTexte(x.cible, def)}${def.poidsDuCorps || x.charge == null ? '' : ` · ${chargeTexte(chargeSerie(x, n), def)}`}`;
-    return `<button class="tuile ${etat}" data-action="aller-exo" data-i="${i}" ${n >= total ? 'disabled' : ''}>
+    const detail = n >= total ? resumeSeries(x.series, def) : `${cibleTexte(x.cible, def)}${def.poidsDuCorps || x.charge == null ? '' : `, ${chargeTexte(chargeSerie(x, n), def)}`}`;
+    // Un exercice fini se touche aussi : ses séries peuvent être corrigées.
+    return `<button class="tuile ${etat}" data-action="${n >= total ? 'series-faites' : 'aller-exo'}" data-i="${i}">
       <span class="badge">${badge}</span>
-      <span class="dessin-tuile">${illustration(def.dessin, def.nom, 72)}</span>
+      <span class="dessin-tuile">${illustration(def.dessin, def.nom, 96)}</span>
       <span class="nom">${esc(def.nom)}</span>
       <span class="petit">${esc(detail)}</span>
       ${d.alertes[def.id] ? '<span class="gene-tuile">Gêne signalée</span>' : ''}
@@ -174,15 +187,16 @@ export function ecranMaSeance() {
   return `<main class="ecran">
     <div class="ligne">
       <button class="btn-icone" data-action="retour-seance" aria-label="Retour">${ICONES.retour}</button>
-      <div class="pile u-flex-1 u-ecart-2"><div class="sur-titre">${faits} exercice${faits > 1 ? 's' : ''} fait${faits > 1 ? 's' : ''} sur ${ec.exercices.length}</div><h1 class="u-t-26">Ma séance</h1></div>
+      <h1 class="u-flex-1">Ma séance</h1>
+      <span class="sur-titre">${faits} sur ${ec.exercices.length}</span>
     </div>
-    <div class="petit">Touche un exercice pour le faire maintenant (machine prise, envie de changer l'ordre…).</div>
+    <div class="petit">Touche un exercice pour le faire maintenant. Un exercice fini s'ouvre pour corriger une série.</div>
     <div class="tuiles">
       ${tuiles}
       <button class="tuile ajout" data-action="ajout-seance"><span class="carre-plus">${ICONES.plus}</span><span class="nom">Ajouter un exercice</span></button>
     </div>
     <div class="pousse"></div>
-    <button class="btn-secondaire u-h-52" data-action="fin-anticipee">Terminer la séance maintenant</button>
+    <button class="btn-secondaire" data-action="fin-anticipee">Terminer la séance maintenant</button>
   </main>`;
 }
 
@@ -198,24 +212,22 @@ export function tic() {
   if (!temps) return;
   if (reste > 0) {
     temps.textContent = mmss(Math.ceil(reste));
-    sous.textContent = `sur ${mmss(r.duree)}`;
-    anneau.setAttribute('stroke-dasharray', `${(666 * reste) / r.duree} 666`);
+    sous.textContent = '';
+    anneau.setAttribute('stroke-dasharray', `${((942.5 * Math.min(reste, r.duree)) / r.duree).toFixed(1)} 942.5`);
     titre.textContent = 'Récupération';
   } else {
     temps.textContent = '0:00';
     const depuis = Math.floor(-reste);
-    sous.textContent = depuis < 3 ? 'Récup terminée' : `terminée il y a ${depuis < 60 ? depuis + ' s' : mmss(depuis)}`;
-    anneau.setAttribute('stroke-dasharray', '0 666');
+    sous.textContent = depuis < 3 ? '' : `finie depuis ${depuis < 60 ? depuis + ' s' : mmss(depuis)}`;
+    anneau.setAttribute('stroke-dasharray', '0 942.5');
     titre.textContent = 'Récup terminée';
     if (!r.flashe) {
       r.flashe = true;
       enregistrer();
-      // Clignote seulement si la fin vient d'arriver sous tes yeux.
-      if (depuis < 5 && document.visibilityState === 'visible') {
-        clignoter();
-      }
+      // La vague ne passe que si la fin vient d'arriver sous tes yeux.
+      if (depuis < 5 && document.visibilityState === 'visible') annoncerSuite(r);
     }
-    // Retour automatique à l'exercice (réglable) : 1 seconde après la fin, le temps de voir « 0:00 ».
+    // Retour automatique à l'exercice (réglable) : 1 seconde après la fin, quand la vague couvre l'écran.
     // Pas après la dernière série (l'écran propose la suite), ni pendant une saisie dans une fenêtre.
     if (d.recupAuto && !r.finSeance && !ui.modal && depuis >= 1) finRecup();
   }

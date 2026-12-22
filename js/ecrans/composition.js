@@ -38,7 +38,7 @@ export function ecranComposer() {
     return `<div class="tuile-compo">
       <button class="tuile" data-action="choix" data-i="${i}" aria-label="${esc(k.role)} : ${esc(def.nom)}, toucher pour changer">
         <span class="badge">${esc(k.role)}</span>
-        <span class="dessin-tuile">${illustration(def.dessin, def.nom, 72)}</span>
+        <span class="dessin-tuile">${illustration(def.dessin, def.nom, 96)}</span>
         <span class="nom">${esc(def.nom)}</span>
         <span class="petit">${cibleTexte(cible, def)} · ${esc(infoExo(k.exo))}</span>
         ${k.raison ? `<span class="raison">${esc(k.raison)}</span>` : ''}
@@ -58,7 +58,7 @@ export function ecranComposer() {
   return `<main class="ecran">
     <div class="ligne">
       <button class="btn-icone" data-action="onglet" data-id="seances" aria-label="Retour">${ICONES.retour}</button>
-      <div class="pile u-flex-1 u-ecart-2"><div class="sur-titre">${c.avance ? 'Prévoir les exercices' : 'Composer ta séance'}</div><h1 class="u-t-26">${esc(s.nom)}</h1></div>
+      <div class="pile u-flex-1 u-ecart-2"><div class="sur-titre">${c.avance ? 'Prévoir les exercices' : 'Composer ta séance'}</div><h1>${esc(s.nom)}</h1></div>
     </div>
     <div class="puces">${c.mode === 'prevue' ? puce('prevue', 'Prévue à l\'avance') : ''}${puce('suggestion', 'Suggestion')}${puce('derniere', 'Comme la dernière fois')}${puce('courte', 'Courte')}</div>
     <div class="petit">${c.jamaisFaite ? 'Tu n\'as pas encore fait cette séance : voici une suggestion. ' : ''}${c.avance ? 'Choisis tes exercices maintenant : le poids conseillé sera calculé le jour de la séance.' : 'Touche une tuile pour changer l\'exercice. Tu pourras revenir à cette vue pendant la séance.'}</div>
@@ -98,7 +98,7 @@ function lignePerso(id) {
   const on = pos >= 0;
   return `<button class="ligne-coche ${on ? 'on' : ''} ${estHaltero(def) ? 'h' : ''}" data-action="cocher" data-id="${id}" aria-pressed="${on}">
     <span class="coche">${on ? '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l3 3 5-6"></path></svg>' : ''}</span>
-    <span class="mini-dessin">${illustration(def.dessin, def.nom, 40)}</span>
+    <span class="mini-dessin">${illustration(def.dessin, def.nom, 60)}</span>
     <span class="txt"><span class="nom">${esc(def.nom)}</span><span class="petit">${esc(def.muscles)} · ${esc(infoExo(id))}</span></span>
     ${on ? `<span class="ordre">${pos + 1}</span>` : ''}
   </button>`;
@@ -129,7 +129,7 @@ export function ecranPerso() {
   return `<main class="ecran">
     <div class="ligne">
       <button class="btn-icone" data-action="onglet" data-id="seances" aria-label="Retour">${ICONES.retour}</button>
-      <h1 class="u-flex-1 u-t-24">${esc(p.nom || 'Séance personnalisée')}</h1>
+      <h1 class="u-flex-1">${esc(p.nom || 'Séance personnalisée')}</h1>
     </div>
     <label class="recherche">${ICONES.loupe}<input id="recherche" type="search" placeholder="Rechercher un exercice" aria-label="Rechercher un exercice" value="${esc(p.q)}" autocomplete="off"></label>
     <div class="puces defile">${filtres}</div>
@@ -162,9 +162,9 @@ export function majPerso() {
 /** Ligne d'un exercice dans la fenêtre de choix. */
 function ligneChoix(id, actuel, indexCase) {
   const def = exo(id);
-  return `<button class="choix u-hmin-58 ${id === actuel ? 'selection' : ''}" data-action="choisir" data-id="${id}" data-i="${indexCase}">
-    <span class="mini-dessin">${illustration(def.dessin, def.nom, 40)}</span>
-    <span><span class="nom u-t-15">${esc(def.nom)}</span><span class="petit">${esc(infoExo(id))}</span></span>
+  return `<button class="choix ${id === actuel ? 'selection' : ''}" data-action="choisir" data-id="${id}" data-i="${indexCase}">
+    <span class="mini-dessin">${illustration(def.dessin, def.nom, 60)}</span>
+    <span><span class="nom">${esc(def.nom)}</span><span class="petit">${esc(infoExo(id))}</span></span>
     ${id === actuel ? ICONES.coche : ''}
   </button>`;
 }

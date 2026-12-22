@@ -1,6 +1,6 @@
 // Fonctionnement hors ligne (salle sans réseau).
 // Changer VERSION à chaque mise en ligne pour que le téléphone récupère la nouvelle version.
-const VERSION = 'suivi-muscu-0.12.0';
+const VERSION = 'suivi-muscu-0.13.0';
 /** Début du nom des caches de l'appli : d'autres applis du même site (heikefr.github.io) ont les leurs. */
 const PREFIXE = 'suivi-muscu-';
 const FICHIERS = [
@@ -9,6 +9,7 @@ const FICHIERS = [
   'manifest.webmanifest',
   'css/style.css',
   'js/app.js',
+  'js/animations.js',
   'js/carte-muscles.js',
   'js/commun.js',
   'js/etat.js',

@@ -6,8 +6,9 @@
 // enregistre la séance tout de suite, à tout moment ; la flèche revient à la séance.
 // =====================================================================
 
-import { ICONES } from '../commun.js';
-import { clignoter, d, ui } from '../etat.js';
+import { vague } from '../animations.js';
+import { ICONES, barre } from '../commun.js';
+import { d, ui } from '../etat.js';
 import { illustration } from '../illustrations.js';
 import { exo } from '../metier/donnees.js';
 import { ETIREMENTS, dureeTexte, etirementsPour, minutes } from '../metier/etirements.js';
@@ -52,32 +53,27 @@ export function ecranEtirements() {
   const id = e.ids[e.i];
   const x = ETIREMENTS[id];
   const dernier = e.i === e.ids.length - 1;
-  const barres = e.ids.map((_, k) => `<i class="${k < e.i ? 'fait' : k === e.i ? 'encours' : ''}"></i>`).join('');
   const fini = e.chrono && etatChrono(e).fini;
   return `<main class="ecran">
-    <div class="ligne">
+    <div class="entete-seance">
       <button class="btn-icone" data-action="etir-retour" aria-label="Revenir à la séance">${ICONES.retour}</button>
-      <div class="pile u-ecart-2 u-flex-1"><div class="sur-titre">${esc(d.enCours.nom || 'Séance')} · séance finie</div>
-        <h2>Étirements <span class="petit u-t-15">· ${minutes(e.ids)} min</span></h2></div>
+      <div class="u-gras-600 u-t-17">Étirements, ${minutes(e.ids)} min</div>
       <button class="btn-terminer" data-action="etir-passer">Passer</button>
     </div>
-    <div class="barres-etir" aria-hidden="true">${barres}</div>
-    <div class="carte u-aff-flex u-justifie-center u-pad-12">${illustration(x.dessin, x.nom, 220)}</div>
-    <div class="pile u-ecart-8">
-      <div class="sur-titre">${e.i + 1} sur ${e.ids.length}</div>
-      <h1 class="u-t-26">${esc(x.nom)}</h1>
-      <div class="duree-etir">${ICONES.chrono} Tiens ${dureeTexte(id)}</div>
-      <div class="u-t-15 u-interligne-1-45">${esc(x.conseil)}</div>
+    ${barre([{ total: e.ids.length, faits: e.i, ici: true }], `aria-label="Étirement ${e.i + 1} sur ${e.ids.length}"`)}
+    <div class="grand-dessin">${illustration(x.dessin, x.nom, 236)}</div>
+    <div class="pile u-ecart-10">
+      <h1>${esc(x.nom)}</h1>
+      <div class="duree-etir">Tiens ${dureeTexte(id)}</div>
+      <div class="u-t-17 u-interligne-1-45">${esc(x.conseil)}</div>
     </div>
     <div class="pousse"></div>
-    <div class="pile u-ecart-8">
-      <button class="btn-secondaire chrono-etir ${e.chrono ? 'on' : ''} ${fini ? 'fini' : ''}" id="etir-chrono" data-action="etir-chrono">${texteChrono(e)}</button>
-      <button class="btn-principal" data-action="etir-suivant">${dernier ? 'Terminer la séance' : 'Étirement suivant'}</button>
-    </div>
+    <button class="btn-secondaire chrono-etir ${e.chrono ? 'on' : ''} ${fini ? 'fini' : ''}" id="etir-chrono" data-action="etir-chrono">${texteChrono(e)}</button>
+    <button class="btn-principal" data-action="etir-suivant">${dernier ? 'Terminer la séance' : 'Étirement suivant'}</button>
   </main>`;
 }
 
-/** Fait tourner le chrono (appelé 4 fois par seconde) : clignote à chaque changement de côté et à la fin. */
+/** Fait tourner le chrono (appelé 4 fois par seconde) : la vague passe à chaque changement de côté et à la fin. */
 export function ticEtirement() {
   const e = ui.etir;
   if (ui.ecran !== 'etirements' || !e?.chrono) return;
@@ -85,7 +81,11 @@ export function ticEtirement() {
   if (!bouton) return;
   const c = etatChrono(e);
   const etape = c.fini ? c.cotes : c.cote - 1;
-  if (etape > e.chrono.signale) { e.chrono.signale = etape; clignoter(); }
+  if (etape > e.chrono.signale) {
+    e.chrono.signale = etape;
+    if (c.fini) vague({ titre: 'Temps tenu', bas: e.i < e.ids.length - 1 ? "Passe à l'étirement suivant" : 'C\'était le dernier' });
+    else vague({ titre: 'Change de côté', bas: `Encore ${ETIREMENTS[e.ids[e.i]].duree} s` });
+  }
   const html = texteChrono(e);
   if (bouton.innerHTML !== html) bouton.innerHTML = html;
   bouton.classList.toggle('fini', c.fini);

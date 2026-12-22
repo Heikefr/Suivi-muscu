@@ -6,13 +6,12 @@
 //   b = bloc courant, t = tour courant, e = étape courante.
 // =====================================================================
 
-import { ICONES } from '../commun.js';
-import { ecranHyrox, ligneEtape } from './hyrox.js';
-import { clignoter, d, enregistrer, rendre, ui } from '../etat.js';
+import { vague } from '../animations.js';
+import { ICONES, barre } from '../commun.js';
+import { ecranHyrox, infosEtape, ligneEtape, partiesEtape } from './hyrox.js';
+import { d, enregistrer, rendre, ui } from '../etat.js';
 import { illustration } from '../illustrations.js';
-import {
-  ajustement, allureTexte, ecrireTemps, niveauCharges, noteCharge, reperesDepuisTest, seanceHyrox,
-} from '../metier/hyrox.js';
+import { ajustement, ecrireTemps, reperesDepuisTest, seanceHyrox } from '../metier/hyrox.js';
 import { dateLongue, esc, jourDe, mmss } from '../outils.js';
 import { garderEcranAllume, libererEcran } from '../moteur/seance.js';
 
@@ -22,65 +21,119 @@ function etapeCourante() {
   return h.blocs[h.b].etapes[h.e];
 }
 
-/** Écran de la séance en cours. */
+/** L'étape d'après : { b, t, et }, ou null si c'était la dernière. */
+function etapeSuivante() {
+  const h = d.enCoursHyrox;
+  let { b, t, e } = h;
+  e++;
+  if (e >= h.blocs[b].etapes.length) { e = 0; t++; }
+  if (t >= h.blocs[b].tours) { t = 0; b++; }
+  return b < h.blocs.length ? { b, t, et: h.blocs[b].etapes[e] } : null;
+}
+
+/**
+ * La barre de la séance : un disque par tour ; pour un bloc à un seul tour (simulation…), un par étape hors repos ;
+ * un seul pour l'échauffement et le retour au calme.
+ */
+function groupesHyrox() {
+  const h = d.enCoursHyrox;
+  return h.blocs.map((bloc, i) => {
+    const annexe = bloc.nom === 'Échauffement' || bloc.nom === 'Retour au calme';
+    const efforts = (n) => bloc.etapes.slice(0, n).filter((x) => !x.repos).length;
+    const total = bloc.tours > 1 ? bloc.tours : annexe ? 1 : Math.max(1, efforts(bloc.etapes.length));
+    const ici = i === h.b;
+    const faits = i < h.b ? total : !ici ? 0 : bloc.tours > 1 ? h.t : annexe ? 0 : efforts(h.e);
+    return { total, faits, ici };
+  });
+}
+
+/** Annonce l'étape qui commence : « C'est reparti, Sled pull, 25 m, tour 2 sur 4 ». */
+function annoncerEtape(haut) {
+  const x = etapeSuivante();
+  if (!x) { vague({ haut, titre: 'Bravo', bas: 'Séance finie', theme: 'theme-hyrox' }); return; }
+  const [quantite, nom] = partiesEtape(x.et);
+  const { tours } = d.enCoursHyrox.blocs[x.b];
+  vague({ haut, titre: nom, bas: [quantite, tours > 1 ? `tour ${x.t + 1} sur ${tours}` : ''].filter(Boolean).join(', '), theme: 'theme-hyrox' });
+}
+
+/** Écran de la séance en cours : une étape à la fois, en très gros. */
 export function ecranHyroxSeance() {
   const h = d.enCoursHyrox;
   const bloc = h.blocs[h.b];
-  const reperes = d.hyroxProfil?.reperes || {};
-  const barres = h.blocs.map((b, i) => `<div class="${i < h.b ? 'fait' : i === h.b ? 'encours' : ''}" style="flex:${b.nom === 'Échauffement' || b.nom === 'Retour au calme' ? 1 : 3}"></div>`).join('');
   const et = etapeCourante();
-  const lignes = bloc.etapes.map((e, i) => {
-    if (i < h.e) {
-      const sp = h.splits.find((x) => x.b === h.b && x.t === h.t && x.e === i);
-      return ligneEtape(e, reperes, 'faite', sp ? (sp.passe ? 'passé' : mmss(sp.duree)) : '');
-    }
-    if (i === h.e) {
-      return `<div class="etape active">
-        <span class="mini-dessin">${illustration(e.dessin, e.texte, 40)}</span>
-        <span class="txt"><span class="nom u-t-17">${esc(e.texte)}</span>
-        ${[allureTexte(e, reperes), noteCharge(e, niveauCharges(d.hyroxProfil)), e.detail].filter(Boolean).map((x) => `<span class="petit">${esc(x)}</span>`).join('')}
-        ${e.conseil ? `<span class="petit u-c-texte u-opacite-85">${esc(e.conseil)}</span>` : ''}</span>
-      </div>`;
-    }
-    return ligneEtape(e, reperes, 'avenir');
-  }).join('');
+  const infos = infosEtape(et, d.hyroxProfil?.reperes || {});
+  const suivante = etapeSuivante();
+  // Un disque de plus que la dernière fois : il arrive en glissant.
+  const groupes = groupesHyrox();
+  const poses = groupes.reduce((t, g) => t + g.faits, 0);
+  const glisse = poses === ui.disquesHyrox + 1;
+  ui.disquesHyrox = poses;
   const toursFaits = [];
   for (let t = 0; t < h.t; t++) {
     const tot = h.splits.filter((x) => x.b === h.b && x.t === t).reduce((s, x) => s + x.duree, 0);
     toursFaits.push(`tour ${t + 1} en ${mmss(tot)}`);
   }
-  // Étape en durée d'un circuit : elle passe toute seule, le bouton permet d'avancer plus tôt.
-  const libelle = et.auto && (et.repos || et.duree) ? (et.repos ? 'Passer le repos' : 'Étape suivante')
-    : et.repos ? 'Repos terminé' : 'Étape terminée';
-  return `<main class="ecran theme-hyrox">
-    <div class="pile u-ecart-8">
-      <div class="ligne u-ecart-8">
-        <button class="btn-icone" data-action="quitter-h" aria-label="Quitter la séance">${ICONES.retour}</button>
-        <div class="sur-titre u-flex-1">${esc(h.nom)}${h.blocs.length > 1 ? ` · bloc ${h.b + 1} sur ${h.blocs.length}` : ''}</div>
-        <button class="btn-terminer" data-action="fin-h">Terminer</button>
+  const libelle = et.repos ? 'Passer le repos' : et.auto && et.duree ? 'Étape suivante' : 'Étape terminée';
+  const position = bloc.tours > 1 ? `${bloc.nom === 'Principal' || bloc.nom === 'Circuit' ? 'Tour' : `${bloc.nom}, tour`} ${h.t + 1} sur ${bloc.tours}` : bloc.nom;
+  // Repos : le chrono est un disque qui se vide. Sinon : l'étape, puis le chrono en géant.
+  const milieu = et.repos ? `<div class="chrono-h">
+      <h1 class="u-t-28">Repos</h1>
+      <div class="minuteur">
+        <svg aria-hidden="true" viewBox="0 0 356 356" fill="none">
+          <circle cx="178" cy="178" r="150" stroke="var(--creux)" stroke-width="52"></circle>
+          <circle id="h-anneau" class="anneau" cx="178" cy="178" r="150" stroke="var(--accent)" stroke-width="52" stroke-dasharray="942.5 942.5"></circle>
+          <circle cx="178" cy="178" r="163" stroke="#000" stroke-opacity=".16" stroke-width="2"></circle>
+        </svg>
+        <div class="centre"><div class="temps" id="h-temps" role="timer">0:00</div></div>
       </div>
-      <div class="barres-h">${barres}</div>
+      <div class="petit" id="h-sous">&nbsp;</div>
+    </div>`
+    : `<div class="etape-h">
+      <div class="texte"><div class="tour">${esc(position)}</div><h1 class="${et.texte.length > 18 ? 'long' : ''}">${esc(et.texte)}</h1>${infos.map((x) => `<div class="petit">${esc(x)}</div>`).join('')}</div>
+      ${illustration(et.dessin, et.texte, 156)}
     </div>
-    <div class="ligne u-items-baseline">
-      <h1 class="u-flex-1 u-t-26">${esc(bloc.nom)}</h1>
-      ${bloc.tours > 1 ? `<span class="u-t-15 u-gras-700 u-c-accent">Tour ${h.t + 1} sur ${bloc.tours}</span>` : ''}
-    </div>
-    <div class="pile u-items-center u-ecart-2 u-pad-4-0">
+    ${et.conseil ? `<div class="petit">${esc(et.conseil)}</div>` : ''}
+    <div class="chrono-h">
       <div class="temps-h" id="h-temps" role="timer">0:00</div>
       <div class="petit" id="h-sous">&nbsp;</div>
-      ${toursFaits.length ? `<div class="petit">${toursFaits.join(' · ')}</div>` : ''}
+      ${toursFaits.length ? `<div class="petit">${toursFaits.slice(-3).join(', ')}</div>` : ''}
+    </div>`;
+  return `<main class="ecran seance-ecran theme-hyrox">
+    <div class="entete-seance">
+      <button class="btn-icone" data-action="quitter-h" aria-label="Quitter la séance">${ICONES.retour}</button>
+      <button class="titre-seance" data-action="voir-etapes" aria-label="Toutes les étapes"><span>${esc(h.nom)}</span>${ICONES.bas}</button>
+      <button class="btn-terminer" data-action="fin-h">Terminer</button>
     </div>
-    <div class="pile u-ecart-8">${lignes}</div>
-    <div class="pousse"></div>
+    ${barre(groupes, `data-action="voir-etapes" aria-label="${h.blocs.length > 1 ? `Bloc ${h.b + 1} sur ${h.blocs.length}` : 'Avancement'}"`, glisse)}
+    ${milieu}
     ${h.pause ? '<div class="bandeau u-aligne-center">En pause</div>' : ''}
-    <button class="btn-principal u-h-64" data-action="${h.pause ? 'pause-toggle' : 'etape-ok'}">${h.pause ? 'Reprendre' : libelle}</button>
-    <div class="ligne u-justifie-space-between">
+    <button class="suite-h" data-action="voir-etapes"><span>Ensuite</span><strong>${suivante ? esc(suivante.et.texte) : 'Fin de la séance'}</strong></button>
+    <button class="btn-principal" data-action="${h.pause ? 'pause-toggle' : 'etape-ok'}">${h.pause ? 'Reprendre' : libelle}</button>
+    <div class="liens-seance">
       <button class="btn-lien" data-action="pause-toggle">${h.pause ? 'Reprendre' : 'Pause'}</button>
       ${h.splits.length ? '<button class="btn-lien" data-action="etape-retour">Étape précédente</button>' : ''}
-      <button class="btn-lien" data-action="etape-passer">Passer l'étape</button>
+      ${et.repos ? '' : '<button class="btn-lien" data-action="etape-passer">Passer l\'étape</button>'}
     </div>
   </main>`;
 }
+
+/** Fenêtre « Toutes les étapes » : ce qui est fait (avec les temps), en cours, à venir. */
+function fenetreEtapes() {
+  const h = d.enCoursHyrox;
+  const reperes = d.hyroxProfil?.reperes || {};
+  return `<h2>Toutes les étapes</h2>
+    ${h.blocs.map((bloc, b) => `<div class="bloc-seance"><div class="bloc-tete"><h2>${esc(bloc.nom)}</h2>${bloc.tours > 1 ? `<span>${b === h.b ? `tour ${h.t + 1} sur ${bloc.tours}` : `${bloc.tours} tours`}</span>` : ''}</div>
+      ${bloc.etapes.map((e, i) => {
+    const fini = b < h.b || (b === h.b && i < h.e);
+    // Temps de l'étape : ceux du dernier tour fait.
+    const sp = fini ? h.splits.findLast((x) => x.b === b && x.e === i) : null;
+    return ligneEtape(e, reperes, fini ? 'faite' : b === h.b && i === h.e ? 'active' : '', sp ? (sp.passe ? 'passé' : mmss(sp.duree)) : null);
+  }).join('')}</div>`).join('')}
+    <button class="btn-principal" data-action="fermer">Fermer</button>`;
+}
+
+/** Temps laissé à la vague pour couvrir l'écran avant de passer à l'étape suivante (secondes). */
+const TEMPS_VAGUE = 0.6;
 
 // Chronos Hyrox : étape (chrono), repos et durées (compte à rebours), EMOM (minute par minute).
 export function ticHyrox() {
@@ -91,47 +144,59 @@ export function ticHyrox() {
   if (!temps) return;
   const maintenant = h.pause || Date.now();
   const el = (maintenant - h.debutEtape) / 1000;
-  const total = (maintenant - h.debut) / 1000;
+  const total = mmss((maintenant - h.debut) / 1000);
   const et = etapeCourante();
-  const signal = (cle) => {
+  const visible = document.visibilityState === 'visible';
+  /** Lance une annonce une seule fois par moment (`cle`), et seulement si ce moment vient d'arriver (`recent`). */
+  const annoncer = (cle, recent, faire) => {
     if (h.signal === cle || h.pause) return;
     h.signal = cle;
     enregistrer();
-    if (document.visibilityState === 'visible') clignoter();
+    if (visible && recent) faire();
   };
-  if (et.repos || et.duree) {
-    const reste = (et.repos || et.duree) - el;
-    // Circuit : l'étape en durée passe toute seule à la suivante, à l'heure exacte où elle a fini
-    // (même si le téléphone était verrouillé : les étapes suivantes sont rattrapées).
-    if (et.auto && reste <= 0 && !h.pause) {
-      // On avance d'abord, puis on clignote : redessiner avant d'avancer relancerait ce même passage.
-      const vu = -reste < 3 && document.visibilityState === 'visible';
-      avancerHyrox(false, h.debutEtape + (et.repos || et.duree) * 1000);
-      if (vu && d.enCoursHyrox) clignoter();
+  const cle = `fin-${h.b}-${h.t}-${h.e}`;
+  const duree = et.repos || et.duree;
+  const ecrire = (texte) => {
+    temps.textContent = texte;
+    temps.classList.toggle('heures', texte.length > 5 && temps.classList.contains('temps-h'));
+  };
+  if (duree) {
+    const reste = duree - el;
+    if (reste > 0) {
+      ecrire(mmss(Math.ceil(reste)));
+      sous.textContent = `${et.repos ? '' : 'restantes, '}total ${total}`;
+      document.getElementById('h-anneau')?.setAttribute('stroke-dasharray', `${((942.5 * reste) / duree).toFixed(1)} 942.5`);
       return;
     }
-    if (reste > 0) {
-      temps.textContent = mmss(Math.ceil(reste));
-      sous.textContent = `${et.repos ? 'de repos' : 'restantes'} · total ${mmss(total)}`;
-    } else {
-      temps.textContent = '0:00';
-      sous.textContent = `Terminé · touche le bouton pour continuer · total ${mmss(total)}`;
-      signal(`fin-${h.b}-${h.t}-${h.e}`);
+    ecrire('0:00');
+    document.getElementById('h-anneau')?.setAttribute('stroke-dasharray', '0 942.5');
+    const sousLesYeux = visible && -reste < 3;
+    // Passe tout seul à la suite : les étapes en durée d'un circuit (même téléphone verrouillé, les suivantes sont
+    // rattrapées), et tous les repos qui finissent sous tes yeux. Sauf avant une étape chronométrée pour de vrai (séance test).
+    if (!h.pause && (et.auto || (et.repos && sousLesYeux && !etapeSuivante()?.et.mesure))) {
+      if (sousLesYeux) {
+        annoncer(cle, true, () => annoncerEtape(et.repos ? "C'est reparti" : 'Ensuite'));
+        if (-reste < TEMPS_VAGUE) return;
+      }
+      avancerHyrox(false, h.debutEtape + duree * 1000); // l'heure exacte de la fin, pas celle de l'animation
+      return;
     }
+    sous.textContent = `Terminé, touche le bouton pour continuer. Total ${total}`;
+    annoncer(cle, sousLesYeux, () => annoncerEtape('Temps fini, ensuite'));
   } else if (et.emom) {
     const minute = Math.floor(el / 60) + 1;
     if (minute > et.emom) {
-      temps.textContent = '0:00';
-      sous.textContent = `EMOM terminé · total ${mmss(total)}`;
-      signal(`fin-${h.b}-${h.t}-${h.e}`);
+      ecrire('0:00');
+      sous.textContent = `EMOM terminé, total ${total}`;
+      annoncer(cle, el - et.emom * 60 < 3, () => annoncerEtape('EMOM fini, ensuite'));
     } else {
-      temps.textContent = mmss(60 - (el % 60));
-      sous.textContent = `Minute ${minute} sur ${et.emom} · total ${mmss(total)}`;
-      if (minute > 1) signal(`emom-${h.b}-${h.t}-${h.e}-${minute}`);
+      ecrire(mmss(60 - (el % 60)));
+      sous.textContent = `Minute ${minute} sur ${et.emom}, total ${total}`;
+      if (minute > 1) annoncer(`emom-${h.b}-${h.t}-${h.e}-${minute}`, el % 60 < 3, () => vague({ haut: 'Nouvelle minute', titre: `Minute ${minute}`, bas: `sur ${et.emom}`, theme: 'theme-hyrox' }));
     }
   } else {
-    temps.textContent = mmss(el);
-    sous.textContent = `total ${mmss(total)}`;
+    ecrire(mmss(el));
+    sous.textContent = `total ${total}`;
   }
 }
 
@@ -152,6 +217,7 @@ export function lancerSeanceHyrox({ id, nom, blocs, plan = null }) {
     b: 0, t: 0, e: 0, debutEtape: maintenant, splits: [], pause: null, signal: null, plan,
   };
   ui.planHyrox = null;
+  ui.disquesHyrox = 0;
   enregistrer();
   ui.ecran = 'hyrox-seance';
   garderEcranAllume();
@@ -259,22 +325,22 @@ export function ecranHyroxFin() {
     const de = sp.filter((x) => x.b === b);
     const nbTours = Math.max(...de.map((x) => x.t)) + 1;
     if (nbTours > 1) {
-      return Array.from({ length: nbTours }, (_, t) => `<div><span>Tour ${t + 1}</span><span class="petit u-t-14">${mmss(de.filter((x) => x.t === t).reduce((a, x) => a + x.duree, 0))}</span></div>`).join('');
+      return Array.from({ length: nbTours }, (_, t) => `<div><span>Tour ${t + 1}</span><span class="u-gras-700">${mmss(de.filter((x) => x.t === t).reduce((a, x) => a + x.duree, 0))}</span></div>`).join('');
     }
-    return de.filter((x) => !x.repos).map((x) => `<div><span>${esc(x.texte)}</span><span class="petit u-t-14">${x.passe ? 'passé' : mmss(x.duree)}</span></div>`).join('');
+    return de.filter((x) => !x.repos).map((x) => `<div><span>${esc(x.texte)}</span><span class="u-gras-700">${x.passe ? 'passé' : mmss(x.duree)}</span></div>`).join('');
   }).join('');
   return `<main class="ecran theme-hyrox">
-    <div class="pile u-ecart-6"><div class="sur-titre">${esc(s.nom)} · ${dateLongue(s.date)}</div><h1>Séance terminée</h1></div>
+    <div class="pile u-ecart-6"><h1 class="u-t-44">${esc(s.nom)}</h1><div class="sur-titre">Séance terminée, ${dateLongue(s.date)}</div></div>
     ${(ui.finInfos || []).map((t) => `<div class="bandeau">${esc(t)}</div>`).join('')}
-    <div class="carte pile u-items-center u-ecart-2 u-pad-18">
-      <div class="petit">Temps total</div><div class="temps-h">${mmss(s.hyrox.total)}</div>
+    <div class="chrono-h u-pad-24-0">
+      <div class="temps-h ${s.hyrox.total >= 6000 ? 'heures' : ''}">${mmss(s.hyrox.total)}</div><div class="sur-titre">temps total</div>
     </div>
-    <div class="carte pile u-ecart-12 u-pad-16">
-      <div class="u-t-15 u-gras-600">Comment était cette séance&nbsp;?</div>
-      <div class="grille3 choix-ressenti u-ecart-8">${btnR('facile', 'Facile')}${btnR('correct', 'Correct')}${btnR('dur', 'Dur')}</div>
+    <div class="pile">
+      <div class="sur-titre">Comment était cette séance&nbsp;?</div>
+      <div class="grille3 choix-ressenti">${btnR('facile', 'Facile')}${btnR('correct', 'Correct')}${btnR('dur', 'Dur')}</div>
       ${texteRessenti(s) ? `<div class="petit">${texteRessenti(s)}</div>` : ''}
     </div>
-    <div class="carte liste-perf">${detail}</div>
+    <div class="liste-perf">${detail}</div>
     ${s.seance.startsWith('hyrox:circuit:') ? '<button class="btn-principal" data-action="onglet" data-id="seances">Retour à l\'accueil</button>'
     : '<button class="btn-principal" data-action="onglet" data-id="hyrox">Retour</button>'}
   </main>`;
@@ -282,6 +348,7 @@ export function ecranHyroxFin() {
 
 /** Fenêtres de la séance Hyrox (voir fenetres.js). */
 export const fenetres = {
+  etapes: { theme: 'theme-hyrox', html: fenetreEtapes },
   'quitter-h': {
     theme: 'theme-hyrox',
     html: () => `<h2>Quitter la séance&nbsp;?</h2>
@@ -296,7 +363,7 @@ export const fenetres = {
     html: () => {
       const faites = d.enCoursHyrox.splits.filter((x) => !x.repos && !x.passe).length;
       return faites ? `<h2>Terminer la séance&nbsp;?</h2>
-        <div class="u-t-15">${faites} étape${faites > 1 ? 's' : ''} faite${faites > 1 ? 's' : ''}. Le reste n'est pas enregistré.</div>
+        <div>${faites} étape${faites > 1 ? 's' : ''} faite${faites > 1 ? 's' : ''}. Le reste n'est pas enregistré.</div>
         <button class="btn-principal" data-action="terminer-h">Terminer et enregistrer</button>
         <button class="btn-secondaire" data-action="fermer">Continuer la séance</button>`
         : `<h2>Aucune étape faite</h2>
@@ -319,6 +386,7 @@ function changerEtape(passe) {
 
 /** Actions des boutons de ce fichier (attribut data-action dans le HTML). */
 export const actions = {
+  'voir-etapes'() { ui.modal = { type: 'etapes' }; },
   'go-hyrox'(el) { demarrerHyrox(el.dataset.id); return false; },
   'reprendre-h'() {
     ui.modal = null;

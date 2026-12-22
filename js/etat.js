@@ -11,7 +11,7 @@
 
 import { charger, sauver } from './metier/stockage.js';
 
-export const VERSION = '0.12';
+export const VERSION = '0.13';
 
 const lecture = charger();
 /** Vrai si les données du téléphone étaient abîmées au démarrage (une copie a été mise de côté). */
@@ -32,7 +32,8 @@ export function remplacerDonnees(nouvelles) { d = nouvelles; }
  *   hp         brouillon du profil Hyrox pendant sa saisie
  *   circuit    circuit Hyrox libre en cours d'écriture (voir ecrans/circuit.js)
  *   semaine    semaine affichée sur l'accueil (0 = cette semaine, 1 = la suivante, -1 = la précédente)
- *   hyroxApercu, finId, finInfos, flash, planHyrox, qExos, etir…   ajoutés au fil de l'eau par les écrans
+ *   roule      dernier réglage touché (« charge-haut », « reps-bas »…), pour faire rouler le chiffre une fois
+ *   hyroxApercu, finId, finInfos, planHyrox, qExos, etir…   ajoutés au fil de l'eau par les écrans
  */
 export const ui = {
   ecran: 'accueil', modal: null, toast: null, exoProg: null, exoDetail: null, retour: 'exercices',
@@ -57,12 +58,4 @@ export function toast(texte) {
   clearTimeout(toast.t);
   // À la fin, on retire juste le message : redessiner effacerait ce qui est en cours de saisie.
   toast.t = setTimeout(() => { ui.toast = null; document.querySelector('.toast[role="status"]')?.remove(); }, 3200);
-}
-
-/** Fait clignoter doucement l'écran (fin de récup, fin d'étape) pendant 2,5 secondes. */
-export function clignoter() {
-  ui.flash = true;
-  // Ajouté sans redessiner : une saisie en cours (gêne, note) n'est pas perdue.
-  if (!document.querySelector('.flash')) document.getElementById('app')?.insertAdjacentHTML('beforeend', '<div class="flash"></div>');
-  setTimeout(() => { ui.flash = false; document.querySelector('.flash')?.remove(); }, 2500);
 }

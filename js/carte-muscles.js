@@ -72,6 +72,11 @@ function silhouette(formes, niveaux, titre) {
   </svg>`;
 }
 
+/** Une seule silhouette : `vue` = 'face' ou 'dos' (grande carte de l'accueil). */
+export function silhouetteMuscles(vue, niveaux) {
+  return silhouette(vue === 'dos' ? DOS : FACE, niveaux, `Muscles travaillés, vue de ${vue}`);
+}
+
 /**
  * Les deux silhouettes côte à côte.
  * @param niveaux  { 'Pecs': 3, 'Dos': 2, … } : niveau 0 à 3 par muscle

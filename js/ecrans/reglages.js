@@ -18,7 +18,7 @@ export function ecranReglages() {
   return `<main class="ecran">
     <div class="ligne">
       <button class="btn-icone" data-action="onglet" data-id="seances" aria-label="Retour">${ICONES.retour}</button>
-      <h1 class="u-flex-1 u-t-26">Réglages</h1>
+      <h1 class="u-flex-1">Réglages</h1>
     </div>
     <div class="carte pile">
       <div class="u-gras-600">Tes données</div>
@@ -36,12 +36,12 @@ export function ecranReglages() {
       ${CATEGORIES_RECUP.map((c) => {
     const v = recupCategorie(c.id, d.recupCat);
     return `<div class="ligne-recup">
-        <span class="pile u-ecart-2 u-flex-1"><span class="u-gras-600 u-t-15">${esc(c.nom)}</span><span class="petit">${esc(c.exemple)}${v !== c.defaut ? ` · règle ${mmss(c.defaut)}` : ''}</span></span>
+        <span class="pile u-ecart-2 u-flex-1"><span class="u-gras-600">${esc(c.nom)}</span><span class="petit">${esc(c.exemple)}${v !== c.defaut ? ` · règle ${mmss(c.defaut)}` : ''}</span></span>
         <div class="stepper"><button data-action="recup-cat" data-c="${c.id}" data-d="-1" aria-label="${esc(c.nom)} : plus court">−</button><div class="val">${mmss(v)}</div><button data-action="recup-cat" data-c="${c.id}" data-d="1" aria-label="${esc(c.nom)} : plus long">+</button></div>
       </div>`;
   }).join('')}
       <div class="ligne-recup">
-        <span class="pile u-ecart-2 u-flex-1"><span class="u-gras-600 u-t-15">À la fin de la récup</span><span class="petit">${d.recupAuto ? 'L\'écran de l\'exercice revient tout seul.' : 'L\'écran reste sur la récup : touche « Passer la récup ».'}</span></span>
+        <span class="pile u-ecart-2 u-flex-1"><span class="u-gras-600">À la fin de la récup</span><span class="petit">${d.recupAuto ? 'L\'écran de l\'exercice revient tout seul.' : 'L\'écran reste sur la récup : touche « Passer la récup ».'}</span></span>
         <div class="segment segment-court">
           <button class="${d.recupAuto ? 'on' : ''}" data-action="recup-auto" data-v="1" aria-pressed="${d.recupAuto}">Auto</button>
           <button class="${d.recupAuto ? '' : 'on'}" data-action="recup-auto" data-v="0" aria-pressed="${!d.recupAuto}">Manuel</button>
@@ -57,7 +57,7 @@ export function ecranReglages() {
     </div>
     ${d.exclus.length ? `<div class="carte pile">
       <div class="u-gras-600">Exercices bloqués</div>
-      <div class="petit u-t-14">${d.exclus.map((id) => esc(nomExo(id))).join(', ')}</div>
+      <div class="petit">${d.exclus.map((id) => esc(nomExo(id))).join(', ')}</div>
       <button class="btn-secondaire" data-action="reinclure">Tout débloquer</button>
     </div>` : ''}
     <div class="carte pile">
@@ -120,14 +120,14 @@ export const fenetres = {
   // Affichée au démarrage si les données du téléphone étaient abîmées (voir app.js).
   illisible: {
     html: () => `<h2>Tes données étaient abîmées</h2>
-      <div class="u-t-15">L'appli n'a pas pu tout relire. Une copie a été mise de côté sur ce téléphone, rien n'est effacé.</div>
-      <div class="u-t-15">Le plus simple : importe ta dernière sauvegarde.</div>
+      <div>L'appli n'a pas pu tout relire. Une copie a été mise de côté sur ce téléphone, rien n'est effacé.</div>
+      <div>Le plus simple : importe ta dernière sauvegarde.</div>
       <button class="btn-principal" data-action="ecran" data-id="reglages">Ouvrir les réglages</button>
       <button class="btn-secondaire" data-action="fermer">Plus tard</button>`,
   },
   'import-choix': {
     html: (m) => `<h2>Que faire de cette sauvegarde&nbsp;?</h2>
-      <div class="u-t-15">${m.exporte ? `Sauvegarde du ${dateLongue(m.exporte)} : ` : 'Sauvegarde : '}${nbSeances(m.contenu.historique.length)}.<br>Sur ce téléphone : ${nbSeances(d.historique.length)}.</div>
+      <div>${m.exporte ? `Sauvegarde du ${dateLongue(m.exporte)} : ` : 'Sauvegarde : '}${nbSeances(m.contenu.historique.length)}.<br>Sur ce téléphone : ${nbSeances(d.historique.length)}.</div>
       <button class="btn-principal" data-action="import-completer">Ajouter ce qui manque</button>
       <div class="petit">Rien de ce qui est sur ce téléphone ne change.</div>
       <button class="btn-secondaire btn-danger" data-action="import-restaurer">Tout remplacer par la sauvegarde</button>
@@ -136,7 +136,7 @@ export const fenetres = {
   },
   import: {
     html: (m) => `<h2>${m.restaure ? 'Sauvegarde restaurée' : 'Import terminé'}</h2>
-      <div class="u-t-15">${m.restaure ? `${nbSeances(m.total)}, avec tous tes réglages.` : `${nbSeances(m.ajoutees)} ajoutée${m.ajoutees > 1 ? 's' : ''}${m.maj ? `, ${m.maj} mise${m.maj > 1 ? 's' : ''} à jour` : ''}${m.complet ? ', avec les réglages qui manquaient' : ''}.`}</div>
+      <div>${m.restaure ? `${nbSeances(m.total)}, avec tous tes réglages.` : `${nbSeances(m.ajoutees)} ajoutée${m.ajoutees > 1 ? 's' : ''}${m.maj ? `, ${m.maj} mise${m.maj > 1 ? 's' : ''} à jour` : ''}${m.complet ? ', avec les réglages qui manquaient' : ''}.`}</div>
       ${m.inconnus?.length ? `<div class="petit">Gardés dans l'historique mais absents du catalogue : ${m.inconnus.map(esc).join(', ')}.</div>` : ''}
       <button class="btn-principal" data-action="fermer">OK</button>`,
   },

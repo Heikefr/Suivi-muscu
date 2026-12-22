@@ -11,6 +11,7 @@
 // et de l'état d'affichage (ui). Simple, et suffisant pour une appli de cette taille.
 // =====================================================================
 
+import { fermerFenetre } from './animations.js';
 import { ecranAccueil } from './ecrans/accueil.js';
 import { actions as actionsCircuit, ecranCircuit } from './ecrans/circuit.js';
 import { actions as actionsComposition, ecranComposer, ecranPerso, majPerso } from './ecrans/composition.js';
@@ -20,7 +21,7 @@ import {
 } from './ecrans/hyrox.js';
 import { actions as actionsPlanning } from './ecrans/planning.js';
 import {
-  actions as actionsProgression, ecranDetail, ecranExercices, ecranProgression, ecranRecords, majExos,
+  actions as actionsProgression, ecranDetail, ecranExercices, ecranHistorique, ecranProgression, ecranRecords, majExos,
 } from './ecrans/progression.js';
 import { actions as actionsReglages, ecranReglages, importerFichier } from './ecrans/reglages.js';
 import { actions as actionsExercice, ecranExercice } from './ecrans/seance-exercice.js';
@@ -39,7 +40,29 @@ import { garderEcranAllume } from './moteur/seance.js';
 
 const $app = document.getElementById('app');
 
-/** Redessine la page : l'écran courant, puis la fenêtre ouverte, le message et le flash éventuels. */
+/** Rang de chaque écran : plus grand = plus profond. Il donne le sens de l'animation d'arrivée. */
+const RANGS = {
+  accueil: 0, hyrox: 0, progression: 0, exercices: 0,
+  reglages: 1, records: 1, historique: 1, detail: 1, composer: 1, perso: 1, circuit: 1, 'hyrox-libre': 1, 'hyrox-profil': 1,
+  'hyrox-apercu': 2, exercice: 3, 'hyrox-seance': 3, recup: 4, 'ma-seance': 5, etirements: 5, fin: 6, 'hyrox-fin': 6,
+};
+/** Dernier écran dessiné, pour n'animer que les changements d'écran. */
+let ecranAvant = null;
+/** Dernier message affiché, pour ne pas le faire glisser à nouveau si l'écran est redessiné. */
+let messageAvant = null;
+
+/** Classe d'animation de l'écran qui arrive ('' si c'est le même, redessiné). */
+function arrivee() {
+  const avant = ecranAvant;
+  ecranAvant = ui.ecran;
+  if (!avant || avant === ui.ecran) return '';
+  const ecart = RANGS[ui.ecran] - RANGS[avant];
+  // Récup et exercice s'enchaînent sans arrêt : un simple fondu.
+  const enchaine = [avant, ui.ecran].every((e) => e === 'recup' || e === 'exercice');
+  return !ecart || enchaine ? 'entre-fondu' : ecart > 0 ? 'entre-avant' : 'entre-retour';
+}
+
+/** Redessine la page : l'écran courant, puis la fenêtre ouverte et le message éventuels. */
 function rendre() {
   let html;
   if (ui.ecran === 'exercice' && d.enCours) html = ecranExercice();
@@ -54,6 +77,7 @@ function rendre() {
   else if (ui.ecran === 'detail' && exo(ui.exoDetail)) html = ecranDetail();
   else if (ui.ecran === 'reglages') html = ecranReglages();
   else if (ui.ecran === 'records') html = ecranRecords();
+  else if (ui.ecran === 'historique') html = ecranHistorique();
   else if (ui.ecran === 'hyrox-seance' && d.enCoursHyrox) html = ecranHyroxSeance();
   else if (ui.ecran === 'hyrox-fin') html = ecranHyroxFin();
   else if (ui.ecran === 'hyrox-profil') html = ecranHyroxProfil();
@@ -62,9 +86,16 @@ function rendre() {
   else if (ui.ecran === 'circuit' && ui.circuit) html = ecranCircuit();
   else if (ui.ecran === 'hyrox' || ui.ecran === 'hyrox-seance') { ui.ecran = 'hyrox'; html = ecranHyrox(); }
   else { ui.ecran = 'accueil'; html = ecranAccueil(); }
-  const scrollFeuille = document.querySelector('.feuille')?.scrollTop || 0;
-  $app.innerHTML = html + modalHtml() + (ui.toast ? `<div class="toast" role="status">${esc(ui.toast)}</div>` : '') + (ui.flash ? '<div class="flash"></div>' : '');
-  const f = document.querySelector('.feuille');
+  const voileAvant = $app.querySelector('.voile');
+  const scrollFeuille = voileAvant?.querySelector('.feuille').scrollTop || 0;
+  const classe = arrivee();
+  if (classe) html = html.replace('<main class="ecran', `<main class="${classe} ecran`);
+  if (voileAvant && !ui.modal) fermerFenetre(voileAvant);
+  $app.innerHTML = html + modalHtml() + (ui.toast ? `<div class="toast ${ui.toast === messageAvant ? '' : 'neuf'}" role="status">${esc(ui.toast)}</div>` : '');
+  messageAvant = ui.toast;
+  ui.roule = null;
+  const f = $app.querySelector('.feuille');
+  if (f && !voileAvant) f.parentElement.classList.add('ouvre');
   if (f && ui.modalGardeScroll) f.scrollTop = scrollFeuille;
   ui.modalGardeScroll = false;
   // Fenêtre de saisie qui vient de s'ouvrir : le clavier s'ouvre tout de suite, valeur sélectionnée.
@@ -114,6 +145,9 @@ const actions = {
   ...actionsFenetresSeance, ...actionsProgression, ...actionsReglages, ...actionsHyrox, ...actionsHyroxSeance,
   ...actionsPlanning, ...actionsCircuit,
 };
+
+// Sans cet écouteur, Safari n'applique pas le léger enfoncement des boutons (:active).
+$app.addEventListener('touchstart', () => {}, { passive: true });
 
 $app.addEventListener('click', (ev) => {
   const el = ev.target.closest('[data-action]');

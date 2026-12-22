@@ -4,7 +4,9 @@
 // Libellés d'un exercice (nom, charge, répétitions), icônes et barre d'onglets.
 // =====================================================================
 
+import { tailleTitre } from './animations.js';
 import { d } from './etat.js';
+import { illustration } from './illustrations.js';
 import { EXERCICES, GROUPES, exo } from './metier/donnees.js';
 import { chargeDe, historiqueExo, seancesMemeCharge } from './metier/progression.js';
 import { esc, ilYa, nb } from './outils.js';
@@ -79,6 +81,43 @@ export const ICONES = {
   monter: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"></path></svg>',
   loupe: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="var(--doux)" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="8" r="5"></circle><path d="M12 12l4 4"></path></svg>',
 };
+
+/**
+ * La barre d'haltères du haut des séances : un groupe par exercice (ou bloc), un disque par série (ou tour).
+ * @param groupes  [{ total, faits, ici }] : ici = groupe en cours, son prochain disque est dessiné vide
+ * @param attrs    attributs HTML de la barre (action, texte lu par VoiceOver…) ; un bouton s'il y a une action
+ * @param glisse   vrai pour faire arriver le dernier disque posé
+ */
+export function barre(groupes, attrs = '', glisse = false) {
+  const dernier = groupes.reduce((m, g, i) => (g.faits ? i : m), -1);
+  // 27 px par disque, espace compris ; les groupes se tassent tous ensemble quand la séance est longue.
+  let rang = 0; // ordre du disque sur toute la barre (écran de fin : ils arrivent l'un après l'autre)
+  const html = groupes.map((g, n) => {
+    const disques = Array.from({ length: g.total }, (_, i) => {
+      const ordre = rang++;
+      if (i < g.faits) return `<i class="fait ${glisse && n === dernier && i === g.faits - 1 ? 'glisse' : ''}" style="--n:${ordre}"></i>`;
+      return g.ici && i === g.faits ? '<i class="cours"></i>' : '<i></i>';
+    }).join('');
+    return `<div class="${g.ici ? 'encours' : ''}" style="flex:0 1 ${g.total * 27}px">${disques}</div>`;
+  }).join('');
+  return attrs.includes('data-action') ? `<button class="barres" ${attrs}>${html}</button>` : `<div class="barres" ${attrs}>${html}</div>`;
+}
+
+// ---------- Grande carte : la chose à faire maintenant (accueil, onglet Hyrox) ----------
+
+/**
+ * @param o { univers, quand, titre, sous, bouton, attrs, visuel } : attrs = action du bouton (toute la carte se touche)
+ */
+export function grandeCarte({ univers, quand, titre, sous = '', bouton, attrs, visuel = '' }) {
+  return `<button class="grande ${univers}" ${attrs}>
+    ${visuel}
+    <span class="infos"><span class="quand">${esc(quand)}</span><span class="titre ${tailleTitre(titre, 7, 15)}">${esc(titre)}</span>${sous ? `<span>${esc(sous)}</span>` : ''}</span>
+    <span class="bouton">${bouton}</span>
+  </button>`;
+}
+
+/** Schéma d'un exercice ou d'une étape, posé en bas à droite de la grande carte. */
+export const visuelDessin = (dessin, nom) => (dessin ? `<span class="visuel">${illustration(dessin, nom, 150)}</span>` : '');
 
 /** Barre d'onglets du bas ; `actif` = onglet surligné. */
 export function nav(actif) {

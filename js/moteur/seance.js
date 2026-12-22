@@ -6,6 +6,7 @@
 // fermeture de l'appli.
 // =====================================================================
 
+import { chargerDisque } from '../animations.js';
 import { bornesSeance, nouveauxRecords } from '../metier/bilan.js';
 import { dureeRecup, echauffementPour } from '../metier/conseils.js';
 import { estHaltero, nomExo } from '../commun.js';
@@ -16,10 +17,13 @@ import { nb } from '../outils.js';
 
 let verrouEcran = null;
 
+/** Écrans d'une séance : ailleurs (« Revenir plus tard »), le téléphone peut se mettre en veille. */
+const ECRANS_SEANCE = ['exercice', 'recup', 'ma-seance', 'etirements', 'hyrox-seance'];
+
 /** Empêche l'écran de s'éteindre pendant la séance (si le téléphone le permet). */
 export async function garderEcranAllume() {
   try {
-    if ('wakeLock' in navigator && (d.enCours || d.enCoursHyrox) && !verrouEcran) {
+    if ('wakeLock' in navigator && ECRANS_SEANCE.includes(ui.ecran) && !verrouEcran) {
       verrouEcran = await navigator.wakeLock.request('screen');
       verrouEcran.addEventListener('release', () => { verrouEcran = null; });
     }
@@ -137,8 +141,31 @@ export function validerSerie(reps) {
   d.enCours.recup = { fin: Date.now() + duree * 1000, duree, exoIndex, serieIndex, flashe: false, finSeance };
   enregistrer();
   ui.ecran = 'recup';
-  rendre();
-  window.scrollTo(0, 0);
+  chargerDisque(() => { rendre(); window.scrollTo(0, 0); });
+}
+
+/** Corrige une série déjà validée (poids ou répétitions tapés trop vite). */
+export function corrigerSerie(exoIndex, i, { charge, reps }) {
+  Object.assign(d.enCours.exercices[exoIndex].series[i], { charge, reps });
+  enregistrer();
+}
+
+/** Retire une série validée par erreur. Si c'était la dernière, sa récup s'arrête et on revient à l'exercice. */
+export function retirerSerie(exoIndex, i) {
+  const ec = d.enCours;
+  const { recup } = ec;
+  ec.exercices[exoIndex].series.splice(i, 1);
+  const cetExo = recup?.exoIndex === exoIndex;
+  if (cetExo && i >= recup.serieIndex) {
+    ec.recup = null;
+    ec.index = exoIndex;
+    if (ui.ecran === 'recup') ui.ecran = 'exercice';
+  } else if (recup) {
+    if (cetExo) recup.serieIndex -= 1;
+    // Tout était fait : il reste maintenant une série à cet exercice.
+    if (recup.finSeance) { recup.finSeance = false; ec.index = exoIndex; }
+  }
+  enregistrer();
 }
 
 /** Choisit l'exercice à faire ensuite (écran « Ma séance ») ; la récup en cours continue. */

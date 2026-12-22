@@ -3,18 +3,21 @@
 // ---------------------------------------------------------------------
 // Options d'un exercice (poids, record, remplacer, récup), saisie d'un poids au clavier,
 // réglages perso (siège, prise…), douleur ou gêne, ajout d'un exercice, « Machine prise »,
+// correction d'une série déjà validée,
 // quitter ou terminer la séance. Chaque fenêtre est décrite dans `fenetres`
 // (voir fenetres.js) ; ses boutons sont dans `actions`.
 // =====================================================================
 
-import { champRecherche, estHaltero, groupesDabord, infoExo, nomExo, parGroupe } from '../commun.js';
+import { ICONES, champRecherche, estHaltero, groupesDabord, infoExo, nomExo, parGroupe, repsTexte } from '../commun.js';
 import { d, enregistrer, toast, ui } from '../etat.js';
 import { illustration } from '../illustrations.js';
 import {
   CATEGORIES_RECUP, RECUP_MAX, RECUP_MIN, RECUP_PAS, ZONES, categorieRecup, dureeRecup, recupCategorie,
 } from '../metier/conseils.js';
 import { EXERCICES, correspond, exo } from '../metier/donnees.js';
-import { chargeSerie, definirRecord, exoCourant, ficheDe, preparerExo, prochainIndex } from '../moteur/seance.js';
+import {
+  chargeSerie, corrigerSerie, definirRecord, exoCourant, ficheDe, preparerExo, prochainIndex, retirerSerie,
+} from '../moteur/seance.js';
 import { aujourdhui, esc, lireNombre, mmss, nb } from '../outils.js';
 import { tuilesSuivant } from './seance-recup.js';
 
@@ -49,7 +52,7 @@ function fenetreOptions() {
   const bas = `${blocRecupExo(def)}
     <button class="btn-secondaire" data-action="passer-exo">Passer : le faire en dernier</button>
     <button class="btn-principal" data-action="fermer">OK</button>`;
-  const remplacer = (dessin) => (fait === 0 && alts.length ? `<div class="sur-titre">Remplacer par</div>${alts.map((a) => `<button class="choix u-hmin-52" data-action="remplacer" data-id="${a.id}">${dessin ? `<span class="mini-dessin">${illustration(a.dessin, a.nom, 40)}</span>` : ''}<span><span class="nom u-t-15">${esc(a.nom)}</span><span class="petit">${esc(infoExo(a.id))}</span></span></button>`).join('')}` : '');
+  const remplacer = (dessin) => (fait === 0 && alts.length ? `<div class="sur-titre">Remplacer par</div>${alts.map((a) => `<button class="choix" data-action="remplacer" data-id="${a.id}">${dessin ? `<span class="mini-dessin">${illustration(a.dessin, a.nom, 60)}</span>` : ''}<span><span class="nom">${esc(a.nom)}</span><span class="petit">${esc(infoExo(a.id))}</span></span></button>`).join('')}` : '');
   const btnCharge = (sens, aria, t) => `<button data-action="charge" data-d="${sens}" aria-label="${aria}">${t}</button>`;
   if (estHaltero(def)) {
     const record = d.records[def.id];
@@ -82,18 +85,47 @@ function fenetreOptions() {
     ${bas}`;
 }
 
+/** Texte d'une série faite : « 22 kg × 10 », « 12 reps », « 45 s ». */
+const texteSerie = (sr, def) => (def.poidsDuCorps || !sr.charge ? repsTexte(sr.reps, def) : `${nb(sr.charge)} kg × ${sr.reps}`);
+
+/** Correction d'une série déjà validée. m = { e : exercice, i : série, charge, reps, retour } */
+function fenetreCorriger(m) {
+  const def = ficheDe(d.enCours.exercices[m.e]);
+  const btn = (quoi, sens, aria, t) => `<button data-action="corriger-pas" data-quoi="${quoi}" data-d="${sens}" aria-label="${aria}">${t}</button>`;
+  return `<div class="pile u-ecart-4"><h2>Corriger la série ${m.i + 1}</h2><div class="petit">${esc(def.nom)}. Le record et le prochain poids conseillé suivront.</div></div>
+    ${def.poidsDuCorps ? '' : `<div class="ligne"><span class="u-flex-1 u-gras-600 u-t-18">Poids${def.materiel === 'halteres' ? ' par haltère' : ''}</span>
+      ${stepperPoids(m.charge, { moins: btn('charge', -1, 'Moins lourd', '−'), plus: btn('charge', 1, 'Plus lourd', '+'), quoi: 'corriger' })}</div>`}
+    <div class="ligne"><span class="u-flex-1 u-gras-600 u-t-18">${def.unite === 's' ? 'Secondes tenues' : estHaltero(def) ? 'Reps réussies' : 'Répétitions'}</span>
+      <div class="stepper">${btn('reps', -1, 'Moins', '−')}<div class="val">${m.reps}</div>${btn('reps', 1, 'Plus', '+')}</div></div>
+    <button class="btn-principal" data-action="corriger-ok">Enregistrer la correction</button>
+    <button class="btn-secondaire btn-danger" data-action="corriger-retirer">${m.confirmer ? 'Oui, supprimer cette série' : 'Supprimer cette série'}</button>
+    <button class="btn-lien" data-action="corriger-annuler">Annuler</button>`;
+}
+
 /** Ajout d'un exercice pendant la séance : la famille de la séance d'abord. */
 function listeAjout(m) {
   const dans = d.enCours.exercices.map((x) => x.exo);
   const familles = new Set(dans.map((id) => exo(id)?.famille));
   return parGroupe(groupesDabord(familles), (e) => !d.exclus.includes(e.id) && !dans.includes(e.id) && correspond(e, (m.q || '').trim()),
-    (e) => `<button class="choix u-hmin-52" data-action="ajouter-seance" data-id="${e.id}">
-      <span class="mini-dessin">${illustration(e.dessin, e.nom, 40)}</span><span><span class="nom u-t-15">${esc(e.nom)}</span><span class="petit">${esc(e.muscles)}</span></span></button>`);
+    (e) => `<button class="choix" data-action="ajouter-seance" data-id="${e.id}">
+      <span class="mini-dessin">${illustration(e.dessin, e.nom, 60)}</span><span><span class="nom">${esc(e.nom)}</span><span class="petit">${esc(e.muscles)}</span></span></button>`);
 }
 
 /** Fenêtres de la séance (voir fenetres.js) : html, liste filtrable, thème. */
 export const fenetres = {
   options: { html: fenetreOptions, theme: themeExo },
+  corriger: { html: fenetreCorriger, theme: (m) => (estHaltero(ficheDe(d.enCours.exercices[m.e])) ? 'theme-haltero' : '') },
+  // Exercice fini touché dans « Ma séance » : ses séries, à corriger une par une.
+  'series-faites': {
+    html: (m) => {
+      const e = d.enCours.exercices[m.e];
+      const def = ficheDe(e);
+      return `<h2>${esc(def.nom)}</h2>
+        <div>${e.series.map((sr, i) => `<button class="choix" data-action="corriger-serie" data-e="${m.e}" data-i="${i}">
+          <span><span class="nom">Série ${i + 1}</span></span><span class="u-t-18">${texteSerie(sr, def)}</span>${ICONES.suite}</button>`).join('')}</div>
+        <button class="btn-principal" data-action="fermer">Fermer</button>`;
+    },
+  },
   'ajout-seance': {
     liste: listeAjout,
     html: (m) => `<h2>Ajouter un exercice</h2>
@@ -170,7 +202,7 @@ export const fenetres = {
       const e = exoCourant();
       const reste = e.cible.series - e.series.length;
       return `<h2>C'est le dernier exercice</h2>
-        <div class="u-t-15">Il reste ${reste} série${reste > 1 ? 's' : ''} de ${esc(ficheDe(e).nom)}, et tous les autres exercices sont faits.</div>
+        <div>Il reste ${reste} série${reste > 1 ? 's' : ''} de ${esc(ficheDe(e).nom)}, et tous les autres exercices sont faits.</div>
         <button class="btn-principal" data-action="fermer">Continuer l'exercice</button>
         <button class="btn-secondaire" data-action="terminer">Terminer la séance sans le finir</button>`;
     },
@@ -179,7 +211,7 @@ export const fenetres = {
   'deja-en-cours': {
     theme: (m) => (m.hyrox ? 'theme-hyrox' : ''),
     html: (m) => `<h2>Une séance est déjà en cours</h2>
-      <div class="u-t-15">« ${esc((m.hyrox ? d.enCoursHyrox : d.enCours).nom || 'Séance')} » n'est pas terminée. Finis-la ou arrête-la avant d'en commencer une autre.</div>
+      <div>« ${esc((m.hyrox ? d.enCoursHyrox : d.enCours).nom || 'Séance')} » n'est pas terminée. Finis-la ou arrête-la avant d'en commencer une autre.</div>
       <button class="btn-principal" data-action="${m.hyrox ? 'reprendre-h' : 'reprendre'}">Reprendre cette séance</button>
       <button class="btn-secondaire" data-action="fermer">Annuler</button>`,
   },
@@ -201,7 +233,7 @@ export const fenetres = {
       const faits = ec.exercices.filter((e) => e.series.length).length;
       const restants = ec.exercices.filter((e) => e.series.length < e.cible.series).length;
       return series ? `<h2>Terminer la séance&nbsp;?</h2>
-        <div class="u-t-15">${faits} exercice${faits > 1 ? 's' : ''} commencé${faits > 1 ? 's' : ''} · ${series} série${series > 1 ? 's' : ''} validée${series > 1 ? 's' : ''}.</div>
+        <div>${faits} exercice${faits > 1 ? 's' : ''} commencé${faits > 1 ? 's' : ''} · ${series} série${series > 1 ? 's' : ''} validée${series > 1 ? 's' : ''}.</div>
         <div class="petit">${restants ? 'Ce qui n\'est pas fait n\'est pas enregistré et ne compte pas dans ta progression.' : 'Tout est fait.'}</div>
         <button class="btn-principal" data-action="terminer">Terminer et enregistrer</button>
         <button class="btn-secondaire" data-action="fermer">Continuer la séance</button>`
@@ -215,6 +247,38 @@ export const fenetres = {
 
 /** Actions des boutons de ces fenêtres (attribut data-action dans le HTML). */
 export const actions = {
+  'series-faites'(el) { ui.modal = { type: 'series-faites', e: Number(el.dataset.i) }; },
+  'corriger-serie'(el) {
+    const [e, i] = [Number(el.dataset.e), Number(el.dataset.i)];
+    const { charge, reps } = d.enCours.exercices[e].series[i];
+    ui.modal = { type: 'corriger', e, i, charge, reps, retour: ui.modal };
+  },
+  'corriger-pas'(el) {
+    const m = ui.modal;
+    const x = d.enCours.exercices[m.e];
+    const def = ficheDe(x);
+    const sens = Number(el.dataset.d);
+    if (el.dataset.quoi === 'charge') m.charge = Math.max(0, Math.round(((m.charge || 0) + sens * (x.plan ? 1 : def.increment || 1)) * 100) / 100);
+    // En haltéro, on ne réussit pas plus de reps que prévu.
+    else m.reps = Math.max(0, Math.min(x.plan ? x.cible.repsMin : 600, m.reps + sens * (def.unite === 's' ? 5 : 1)));
+    ui.modalGardeScroll = true;
+  },
+  'corriger-ok'() {
+    const m = ui.modal;
+    corrigerSerie(m.e, m.i, m);
+    ui.modal = m.retour;
+    toast('Série corrigée');
+    return false;
+  },
+  'corriger-retirer'() {
+    const m = ui.modal;
+    if (!m.confirmer) { m.confirmer = true; ui.modalGardeScroll = true; return; }
+    retirerSerie(m.e, m.i);
+    ui.modal = null;
+    toast('Série supprimée');
+    return false;
+  },
+  'corriger-annuler'() { ui.modal = ui.modal.retour; },
   note(el) { ui.modal = { type: 'note', exo: el.dataset.id }; },
   'note-ok'() {
     const texte = (document.getElementById('note-texte')?.value || '').trim();
@@ -287,6 +351,9 @@ export const actions = {
     } else if (quoi === 'record') {
       valeur = d.records[el.dataset.id] ?? null;
       sous = exo(el.dataset.id).nom;
+    } else if (quoi === 'corriger') {
+      valeur = retour.charge;
+      sous = `${ficheDe(d.enCours.exercices[retour.e]).nom} · série ${retour.i + 1}`;
     } else if (quoi === 'etape') {
       // Le nom d'une étape libre, déjà tapé, ne doit pas se perdre.
       const nom = document.getElementById('etape-nom');
@@ -302,7 +369,7 @@ export const actions = {
     const texte = document.getElementById('saisie-valeur')?.value || '';
     const v = lireNombre(texte);
     const vide = !texte.trim();
-    if ((v == null && !(vide && m.quoi !== 'charge')) || v > 500) {
+    if ((v == null && !(vide && !['charge', 'corriger'].includes(m.quoi))) || v > 500) {
       Object.assign(m, { refuse: texte, focus: true }); // ce qui est tapé reste affiché, prêt à être corrigé
       toast('Tape un poids, par exemple 21,25');
       return false;
@@ -316,6 +383,8 @@ export const actions = {
       } else e.charge = v;
     } else if (m.quoi === 'record') {
       definirRecord(m.id, v);
+    } else if (m.quoi === 'corriger') {
+      m.retour.charge = v; // enregistré par « Enregistrer la correction »
     } else if (m.quoi === 'etape') {
       // Vide : retour à la charge de compétition (stations Hyrox) ou sans charge.
       m.retour.e.charge = vide ? null : v;

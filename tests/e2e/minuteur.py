@@ -4,8 +4,8 @@ Le parcours (parcours.py) fige l'heure : il ne peut pas voir un minuteur bloqué
 Ce test, avec la vraie horloge :
   1. démarre une séance, valide une série, attend 2,5 s sans toucher l'écran
      et vérifie que le temps de récup affiché a diminué ;
-  2. règle la récup au minimum (15 s) et vérifie qu'à la fin l'écran de l'exercice
-     revient tout seul (réglage « Auto », par défaut) ;
+  2. règle la récup au minimum (15 s) et vérifie qu'à la fin la vague annonce la série suivante
+     et que l'écran de l'exercice revient tout seul (réglage « Auto », par défaut) ;
   3. vérifie que le chrono d'une séance Hyrox défile ;
   4. lance un circuit avec un repos de 5 s et vérifie qu'il passe tout seul à l'étape suivante ;
   5. termine une séance de muscu et vérifie que le chrono des étirements défile, change de côté
@@ -45,7 +45,13 @@ with sync_playwright() as p:
     pg.click('.feuille >> text=OK')
     pg.click('[data-action="valider"]')
     pg.wait_for_selector('#temps')
-    pg.wait_for_timeout(17500)
+    # La vague passe à la fin (elle annonce la série suivante), et l'exercice revient dessous.
+    pg.wait_for_selector('.vague', timeout=17000)
+    annonce = ' / '.join(pg.inner_text('.vague').split('\n'))
+    print(f'Vague : {annonce}')
+    ok &= 'Série 3' in annonce
+    pg.wait_for_timeout(2600)
+    ok &= pg.locator('.vague').count() == 0
     revenu = pg.locator('[data-action="valider"]').count() > 0
     print('Fin de récup : retour automatique à l\'exercice' if revenu else 'Fin de récup : PAS de retour automatique')
     ok &= revenu
@@ -79,9 +85,9 @@ with sync_playwright() as p:
     pg.click('[data-action="c-etape-ok"]')
     pg.click('[data-action="circuit-go"]')
     pg.wait_for_selector('#h-temps')
-    debut = pg.inner_text('.etape.active .nom')
+    debut = pg.inner_text('main h1')
     pg.wait_for_timeout(6500)
-    suite = pg.inner_text('.etape.active .nom')
+    suite = pg.inner_text('main h1')
     print(f'Circuit : « {debut} » puis « {suite} »')
     ok &= debut.startswith('Repos') and 'course' in suite
     pg.click('[aria-label="Quitter la séance"]')
@@ -102,11 +108,11 @@ with sync_playwright() as p:
     t0 = pg.inner_text('#etir-chrono')
     pg.wait_for_timeout(2600)
     t1 = pg.inner_text('#etir-chrono')
-    flash = pg.locator('.flash').count()
+    vague = pg.inner_text('.vague .titre') if pg.locator('.vague').count() else 'aucune'
     pg.wait_for_timeout(2200)
     t2 = pg.inner_text('#etir-chrono')
-    print(f'Étirement : « {t0} » puis « {t1} » puis « {t2} » (clignotement : {flash})')
-    ok &= 'côté 1' in t0 and 'côté 2' in t1 and 'Temps tenu' in t2 and flash == 1
+    print(f'Étirement : « {t0} » puis « {t1} » puis « {t2} » (vague : {vague})')
+    ok &= 'côté 1' in t0 and 'côté 2' in t1 and 'Temps tenu' in t2 and vague == 'Change de côté'
     nav.close()
 print('OK' if ok else 'ÉCHEC : un minuteur ne défile pas')
 sys.exit(0 if ok else 1)

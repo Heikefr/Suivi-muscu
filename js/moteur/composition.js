@@ -8,7 +8,7 @@
 import { nomExo } from '../commun.js';
 import { d, ui } from '../etat.js';
 import { dureeRecup } from '../metier/conseils.js';
-import { SEANCES, exo, seance } from '../metier/donnees.js';
+import { SEANCES, cibleFinale, exo, seance } from '../metier/donnees.js';
 import { choisirPourCase } from '../metier/progression.js';
 import { ilYa } from '../outils.js';
 
@@ -81,4 +81,11 @@ export function casesPrevues(compo) {
 export function dureeEstimee(items) {
   const total = items.reduce((t, c) => t + c.cible.series * (45 + dureeRecup(exo(c.exo), d)), 0);
   return Math.max(5, Math.round(total / 60 / 5) * 5);
+}
+
+/** « 6 exercices, environ 55 min » pour une séance suggérée, ou composée à l'avance (`compo`). */
+export function resumeSeance(seanceId, compo = null) {
+  const cases = compo?.length ? casesPrevues(compo) : casesSuggerees(seance(seanceId));
+  const items = cases.map((k) => ({ exo: k.exo, cible: cibleFinale(exo(k.exo), k.cible) }));
+  return `${items.length} exercice${items.length > 1 ? 's' : ''}, environ ${dureeEstimee(items)} min`;
 }

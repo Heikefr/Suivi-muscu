@@ -4,9 +4,10 @@
 // Résumé (durée, séries, volume), records battus, ressenti de la dernière série.
 // =====================================================================
 
-import { estHaltero, nomExo, repsTexte } from '../commun.js';
+import { carteMuscles } from '../carte-muscles.js';
+import { ICONES, barre, estHaltero, nomExo, repsTexte } from '../commun.js';
 import { d, enregistrer, ui } from '../etat.js';
-import { derniereSerie, dureeMinutes } from '../metier/bilan.js';
+import { CORPS_ENTIER, derniereSerie, dureeMinutes, seriesParMuscle } from '../metier/bilan.js';
 import { exo } from '../metier/donnees.js';
 import { chargeDe } from '../metier/progression.js';
 import { dateLongue, esc, nb } from '../outils.js';
@@ -17,13 +18,23 @@ export function texteRecord(r, def) {
   return r.charge > 0 ? `${nb(r.charge)} kg × ${r.reps}` : repsTexte(r.reps, def || {});
 }
 
-/** Résumé d'un exercice fait : « 3 × 10 à 40 kg ». */
+/** Résumé d'un exercice fait : « 40 kg × 10 / 10 / 9 ». */
 export function resumeSeries(series, def) {
   if (def?.unite === 's') return `${series.length} × ${series.map((s) => s.reps).join(' / ')} s`;
-  if (estHaltero(def)) return series.map((s) => `${nb(s.charge)} kg×${s.reps}`).join(' · ');
+  if (estHaltero(def)) return series.map((s) => `${nb(s.charge)} × ${s.reps}`).join(', ');
   const reps = series.map((s) => s.reps).join(' / ');
   if (def?.poidsDuCorps || chargeDe(series) === 0) return `${series.length} × ${reps} reps`;
-  return `${series.length} série${series.length > 1 ? 's' : ''} · ${reps} reps · ${nb(chargeDe(series))} kg`;
+  return `${nb(chargeDe(series))} kg × ${reps}`;
+}
+
+/** Carte « Nouveau record » : un seul en grand, plusieurs en liste. */
+function carteRecords(liste) {
+  if (!liste.length) return '';
+  const nom = (r) => esc(nomExo(r.exo, r.nom));
+  const contenu = liste.length === 1
+    ? `<span class="quoi">Nouveau record, ${nom(liste[0])}</span><strong>${texteRecord(liste[0], exo(liste[0].exo))}</strong><span class="quoi">avant : ${texteRecord(liste[0].avant, exo(liste[0].exo))}</span>`
+    : `<strong>${liste.length} nouveaux records</strong>${liste.map((r) => `<div class="ligne-battu"><span>${nom(r)}</span><span>${texteRecord(r, exo(r.exo))}</span></div>`).join('')}`;
+  return `<div class="record-battu"><span class="icone">${ICONES.trophee}</span><div class="pile u-ecart-2 u-flex-1">${contenu}</div></div>`;
 }
 
 /** Écran de fin de séance : résumé et ressenti global. */
@@ -36,31 +47,41 @@ export function ecranFin() {
   const { e: derExo, serie: der } = derniereSerie(s.exercices);
   const derDef = exo(derExo.exo);
   const btnR = (v, t) => `<button data-action="ressenti-fin" data-v="${v}" class="${der.ressenti === v ? 'on' : ''}" aria-pressed="${der.ressenti === v}">${t}</button>`;
-  return `<main class="ecran">
-    <div class="pile u-ecart-6">
-      <div class="sur-titre">${esc(s.nom)} · ${dateLongue(s.date)}</div>
-      <h1>Séance terminée</h1>
+  // Muscles de cette séance seulement : 6 séries ou plus = rouge vif, 3 = moyen, moins = léger.
+  const { compte } = seriesParMuscle([{ ...s, importee: false }], s.date, s.date, exo);
+  const niveaux = Object.fromEntries(Object.entries(compte).map(([m, n]) => [m, n >= 6 ? 3 : n >= 3 ? 2 : 1]));
+  const chiffre = (v, u) => `<div class="case"><span class="chiffre">${v}</span><span class="sur-titre">${u}</span></div>`;
+  return `<main class="ecran fin-seance">
+    <div class="pile u-ecart-6"><h1 class="u-t-44">${esc(s.nom)}</h1><div class="sur-titre">Séance terminée, ${dateLongue(s.date)}</div></div>
+    ${barre(s.exercices.map((e) => ({ total: e.series.length, faits: e.series.length })), 'aria-hidden="true"').replace('class="barres"', 'class="barres barre-fin"')}
+    <div class="chiffres-cles">
+      ${chiffre(dureeMinutes(s), `minute${dureeMinutes(s) > 1 ? 's' : ''}`)}${chiffre(nbSeries, `série${nbSeries > 1 ? 's' : ''}`)}${volume ? chiffre(Math.round(volume).toLocaleString('fr-FR'), 'kg soulevés') : ''}
     </div>
+    ${carteRecords(ui.finRecords || [])}
     ${(ui.finInfos || []).map((t) => `<div class="bandeau">${esc(t)}</div>`).join('')}
-    ${ui.finRecords?.length ? `<div class="conseillee">
-      <div class="label">${ui.finRecords.length > 1 ? `${ui.finRecords.length} nouveaux records` : 'Nouveau record'}</div>
-      ${ui.finRecords.map((r) => `<div class="u-t-15 u-gras-600">${esc(nomExo(r.exo, r.nom))} : ${texteRecord(r, exo(r.exo))} <span class="u-gras-500">(avant ${texteRecord(r.avant, exo(r.exo))})</span></div>`).join('')}
-    </div>` : ''}
-    <div class="grille3">
-      <div class="carte case"><span class="petit">Durée</span><span class="chiffre u-t-24">${dureeMinutes(s)} min</span></div>
-      <div class="carte case"><span class="petit">Séries</span><span class="chiffre u-t-24">${nbSeries}</span></div>
-      <div class="carte case"><span class="petit">Volume</span><span class="chiffre u-t-24">${Math.round(volume)} kg</span></div>
-    </div>
-    <div class="carte pile u-ecart-12 u-pad-16">
-      <div class="pile u-ecart-2"><div class="u-t-15 u-gras-600">Comment était la dernière série&nbsp;?</div>
-        <div class="petit">${esc(nomExo(derExo.exo, derExo.nom))} · ${texteRecord(der, derDef)}</div></div>
-      <div class="grille3 choix-ressenti u-ecart-8">${btnR('facile', 'Facile')}${btnR('correct', 'Correct')}${btnR('dur', 'Dur')}</div>
-    </div>
     <div class="pile">
-      ${s.exercices.map((e) => `<div class="carte"><div class="u-gras-600">${esc(nomExo(e.exo, e.nom))}</div><div class="petit">${resumeSeries(e.series, exo(e.exo))}</div></div>`).join('')}
+      <div class="sur-titre">Comment était la dernière série&nbsp;? ${esc(nomExo(derExo.exo, derExo.nom))}, ${texteRecord(der, derDef)}</div>
+      <div class="grille3 choix-ressenti">${btnR('facile', 'Facile')}${btnR('correct', 'Correct')}${btnR('dur', 'Dur')}</div>
+    </div>
+    <div class="muscles-semaine">
+      ${carteMuscles(niveaux)}
+      ${listeMuscles(compte, 'séries par muscle')}
+    </div>
+    <div class="liste-perf">
+      ${s.exercices.map((e) => `<div><span class="u-gras-600">${esc(nomExo(e.exo, e.nom))}</span><span class="petit">${resumeSeries(e.series, exo(e.exo))}</span></div>`).join('')}
     </div>
     <button class="btn-principal" data-action="onglet" data-id="seances">Retour à l'accueil</button>
   </main>`;
+}
+
+/** Nombre de séries par muscle, du plus travaillé au moins travaillé (à côté des silhouettes). */
+export function listeMuscles(compte, dessous, dessus = '') {
+  const lignes = Object.entries(compte).sort((a, b) => b[1] - a[1]);
+  return `<div class="compte-muscles ${lignes.length > 4 ? 'serre' : ''}">
+    ${dessus ? `<div class="petit">${dessus}</div>` : ''}
+    ${lignes.map(([m, n]) => `<div><strong>${n}</strong>${esc(m === CORPS_ENTIER ? 'Haltéro' : m)}</div>`).join('')}
+    <div class="petit">${dessous}</div>
+  </div>`;
 }
 
 /** Actions des boutons de cet écran (attribut data-action dans le HTML). */

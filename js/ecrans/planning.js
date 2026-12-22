@@ -70,8 +70,8 @@ function fenetreJour(m) {
   const auj = aujourdhui();
   const lundi = lundiDe(m.date);
   const { faites, prevus } = etatSemaine(d, lundi, auj)[m.date];
-  const lignesFaites = faites.map((s) => `<button class="choix u-hmin-58" data-action="voir-seance" data-id="${esc(s.id)}" data-jour="${m.date}">
-      <span><span class="nom u-t-15">${esc(s.nom || s.seance)}</span><span class="petit">${s.hyrox ? `Hyrox · ${mmss(s.hyrox.total)}` : `${s.exercices.length} exercice${s.exercices.length > 1 ? 's' : ''} · ${dureeMinutes(s)} min`}</span></span>
+  const lignesFaites = faites.map((s) => `<button class="choix" data-action="voir-seance" data-id="${esc(s.id)}" data-jour="${m.date}">
+      <span><span class="nom">${esc(s.nom || s.seance)}</span><span class="petit">${s.hyrox ? `Hyrox · ${mmss(s.hyrox.total)}` : `${s.exercices.length} exercice${s.exercices.length > 1 ? 's' : ''} · ${dureeMinutes(s)} min`}</span></span>
       ${ICONES.suite}</button>`).join('');
   const aVenir = prevus.filter((p) => p.statut !== 'faite');
   const lignesPrevues = aVenir.map((p) => {
@@ -94,7 +94,7 @@ function fenetreJour(m) {
   return `<h2>${titreJour(m.date)}${m.date === auj ? ' · aujourd\'hui' : ''}</h2>
     ${faites.length ? `<div class="sur-titre">Fait${faites.length > 1 ? 'es' : 'e'}</div>${lignesFaites}` : ''}
     ${aVenir.length ? `<div class="sur-titre">${futur ? 'Prévu' : 'Prévu, pas fait'}</div>${lignesPrevues}` : ''}
-    ${vide ? `<div class="petit u-t-15">${futur ? 'Rien de prévu ce jour-là.' : 'Aucune séance ce jour-là.'}</div>` : ''}
+    ${vide ? `<div class="petit">${futur ? 'Rien de prévu ce jour-là.' : 'Aucune séance ce jour-là.'}</div>` : ''}
     ${futur ? `<button class="btn-ajout" data-action="planifier" data-date="${m.date}">+ Planifier une séance</button>` : ''}
     ${semaineModifiee(d, lundi) && Object.values(d.semaineType).some((x) => x?.length)
     ? `<button class="btn-lien" data-action="semaine-type" data-lundi="${lundi}">Semaine modifiée · revenir à la semaine type</button>` : ''}
@@ -104,8 +104,8 @@ function fenetreJour(m) {
 /** Choix d'une séance à planifier : pour une date (m.date) ou un jour de la semaine type (m.jourType). */
 function fenetrePlanifier(m) {
   const titre = m.date ? titreJour(m.date) : `${NOMS_JOURS[m.jourType]}s`;
-  const ligne = (o) => `<button class="choix u-hmin-58" data-action="planifier-ok" data-cle="${esc(o.cle)}">
-      ${etiquette(o.cle)}<span><span class="nom u-t-15">${esc(o.nom)}</span><span class="petit">${esc(o.sous)}</span></span>${ICONES.plus}</button>`;
+  const ligne = (o) => `<button class="choix" data-action="planifier-ok" data-cle="${esc(o.cle)}">
+      ${etiquette(o.cle)}<span><span class="nom">${esc(o.nom)}</span><span class="petit">${esc(o.sous)}</span></span>${ICONES.plus}</button>`;
   const opts = optionsPlanif();
   return `<div class="label petit">${esc(titre)}</div><h2>Planifier une séance</h2>
     <div class="sur-titre">Musculation</div>${opts.filter((o) => categorie(o.cle) === 'muscu').map(ligne).join('')}
@@ -121,8 +121,8 @@ function fenetreDecaler(m) {
   const plan = {};
   for (const x of jours) Object.assign(plan, planSemaine(d, lundiDe(x)));
   return `<div class="label petit">${esc(nomCle(m.cle))}</div><h2>Décaler à quel jour&nbsp;?</h2>
-    ${jours.map((x) => `<button class="choix u-hmin-54" data-action="decaler-ok" data-vers="${x}">
-      <span><span class="nom u-t-15">${nom(x)}</span><span class="petit">${plan[x]?.length ? `Déjà prévu : ${plan[x].map((p) => esc(nomCle(p.cle))).join(', ')}` : 'Rien de prévu'}</span></span>${ICONES.suite}</button>`).join('')}
+    ${jours.map((x) => `<button class="choix" data-action="decaler-ok" data-vers="${x}">
+      <span><span class="nom">${nom(x)}</span><span class="petit">${plan[x]?.length ? `Déjà prévu : ${plan[x].map((p) => esc(nomCle(p.cle))).join(', ')}` : 'Rien de prévu'}</span></span>${ICONES.suite}</button>`).join('')}
     <button class="btn-secondaire" data-action="retour-jour" data-date="${m.date}">Annuler</button>`;
 }
 
@@ -145,7 +145,7 @@ function fenetreMesSeances(m) {
   const toutes = [...muscu, ...hyrox];
   return `<h2>Mes séances enregistrées</h2>
     <div class="puces">${puce('tout', 'Toutes')}${puce('muscu', 'Muscu')}${puce('hyrox', 'Hyrox')}</div>
-    ${toutes.length ? toutes.join('') : `<div class="petit u-t-15">Aucune séance enregistrée${f === 'tout' ? '' : ' ici'} pour l'instant. Compose une séance puis touche « Enregistrer ».</div>`}
+    ${toutes.length ? toutes.join('') : `<div class="petit">Aucune séance enregistrée${f === 'tout' ? '' : ' ici'} pour l'instant. Compose une séance puis touche « Enregistrer ».</div>`}
     <div class="petit">Touche le nom pour modifier, ▶ pour lancer.</div>
     <div class="grille2">
       <button class="btn-secondaire" data-action="perso">+ Séance muscu</button>

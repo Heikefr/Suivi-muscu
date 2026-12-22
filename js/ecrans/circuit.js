@@ -50,7 +50,7 @@ export function ecranCircuit() {
     return `<div class="etape-circuit ${et.type === 'repos' ? 'repos' : ''}">
       <button class="corps" data-action="etape-modif" data-i="${i}" aria-label="Modifier : ${esc(e.texte)}">
         <span class="num">${i + 1}</span>
-        <span class="mini-dessin">${illustration(e.dessin, e.texte, 40)}</span>
+        <span class="mini-dessin">${illustration(e.dessin, e.texte, 60)}</span>
         <span class="txt"><span class="nom">${esc(e.texte)}</span>${detail ? `<span class="petit">${esc(detail)}</span>` : ''}</span>
       </button>
       <button class="btn-mini" data-action="etape-monter" data-i="${i}" aria-label="Monter l'étape ${i + 1}" ${i ? '' : 'disabled'}>${ICONES.monter}</button>
@@ -60,15 +60,15 @@ export function ecranCircuit() {
   return `<main class="ecran theme-hyrox">
     <div class="ligne">
       <button class="btn-icone" data-action="ecran" data-id="${ui.retourCircuit || 'accueil'}" aria-label="Retour">${ICONES.retour}</button>
-      <div class="pile u-flex-1 u-ecart-2"><div class="sur-titre">Circuit libre</div><h1 class="u-t-26">${esc(c.nom || 'Nouveau circuit')}</h1></div>
+      <div class="pile u-flex-1 u-ecart-2"><div class="sur-titre">Circuit libre</div><h1>${esc(c.nom || 'Nouveau circuit')}</h1></div>
     </div>
     <div class="carte ligne">
       <span class="pile u-ecart-2 u-flex-1"><span class="u-gras-600">Nombre de tours</span><span class="petit">${valide ? `≈ ${dureeCircuit(c)} min au total` : 'Le circuit entier, répété'}</span></span>
       <div class="stepper"><button data-action="circuit-tours" data-d="-1" aria-label="Un tour de moins">−</button><div class="val">${c.tours}</div><button data-action="circuit-tours" data-d="1" aria-label="Un tour de plus">+</button></div>
     </div>
     <div class="sur-titre">Étapes d'un tour</div>
-    ${c.etapes.length ? `<div class="pile u-ecart-8">${lignes}</div>` : '<div class="carte petit u-t-15">Ajoute tes étapes dans l\'ordre : course, SkiErg, wall balls, un exercice de muscu, un repos…</div>'}
-    <button class="btn-ajout u-cbord-accent" data-action="etape-ajout">+ Ajouter une étape</button>
+    ${c.etapes.length ? `<div class="pile u-ecart-8">${lignes}</div>` : '<div class="carte petit">Ajoute tes étapes dans l\'ordre : course, SkiErg, wall balls, un exercice de muscu, un repos…</div>'}
+    <button class="btn-ajout" data-action="etape-ajout">+ Ajouter une étape</button>
     <div class="petit">Touche une étape pour la modifier ou la supprimer. Les étapes en durée et les repos passent tout seuls à la suivante ; les autres se valident d'un geste.</div>
     ${c.id ? '<button class="btn-lien btn-danger" data-action="circuit-suppr">Supprimer ce circuit</button>' : ''}
     <div class="pousse"></div>
@@ -93,15 +93,15 @@ const pasCharge = (type) => ({ sledPush: 10, sledPull: 10, farmers: 2, fentes: 5
 function listeExosEtape(m) {
   const items = EXERCICES.filter((e) => !d.exclus.includes(e.id) && correspond(e, m.q || '')).slice(0, 40);
   if (!items.length) return '<div class="carte petit">Aucun exercice ne correspond.</div>';
-  return items.map((e) => `<button class="choix ${m.e?.exo === e.id ? 'selection' : ''} u-hmin-54" data-action="etape-exo" data-id="${e.id}">
-    <span class="mini-dessin">${illustration(e.dessin, e.nom, 40)}</span><span><span class="nom u-t-15">${esc(e.nom)}</span><span class="petit">${esc(e.muscles)}</span></span></button>`).join('');
+  return items.map((e) => `<button class="choix ${m.e?.exo === e.id ? 'selection' : ''}" data-action="etape-exo" data-id="${e.id}">
+    <span class="mini-dessin">${illustration(e.dessin, e.nom, 60)}</span><span><span class="nom">${esc(e.nom)}</span><span class="petit">${esc(e.muscles)}</span></span></button>`).join('');
 }
 
 /** Contenu de la fenêtre d'une étape : choix du type, puis réglages. */
 function fenetreEtape(m) {
   if (!m.e) {
     const tuiles = STATIONS.map((st) => `<button class="tuile-station" data-action="etape-type" data-t="${st.id}">
-      <span class="mini-dessin">${illustration(st.dessin, st.nom, 40)}</span><span>${esc(st.nom)}</span></button>`).join('');
+      <span class="mini-dessin">${illustration(st.dessin, st.nom, 60)}</span><span>${esc(st.nom)}</span></button>`).join('');
     return `<h2>${m.i >= 0 ? 'Changer l\'étape' : 'Ajouter une étape'}</h2>
       <div class="grille-stations">${tuiles}</div>
       <button class="btn-secondaire" data-action="fermer">Annuler</button>`;
