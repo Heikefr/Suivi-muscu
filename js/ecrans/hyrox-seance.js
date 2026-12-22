@@ -13,7 +13,7 @@ import { illustration } from '../illustrations.js';
 import {
   ajustement, allureTexte, ecrireTemps, niveauCharges, noteCharge, reperesDepuisTest, seanceHyrox,
 } from '../metier/hyrox.js';
-import { aujourdhui, dateLongue, esc, mmss } from '../outils.js';
+import { dateLongue, esc, jourDe, mmss } from '../outils.js';
 import { garderEcranAllume, libererEcran } from '../moteur/seance.js';
 
 /** L'étape en cours. */
@@ -76,6 +76,7 @@ export function ecranHyroxSeance() {
     <button class="btn-principal u-h-64" data-action="${h.pause ? 'pause-toggle' : 'etape-ok'}">${h.pause ? 'Reprendre' : libelle}</button>
     <div class="ligne u-justifie-space-between">
       <button class="btn-lien" data-action="pause-toggle">${h.pause ? 'Reprendre' : 'Pause'}</button>
+      ${h.splits.length ? '<button class="btn-lien" data-action="etape-retour">Étape précédente</button>' : ''}
       <button class="btn-lien" data-action="etape-passer">Passer l'étape</button>
     </div>
   </main>`;
@@ -136,9 +137,15 @@ export function ticHyrox() {
 
 /**
  * Démarre une séance Hyrox : on copie ses blocs pour qu'elle ne change pas en route.
+ * S'il y en a déjà une en cours, elle n'est pas écrasée : on propose de la reprendre.
  * @param plan  séance prévue au planning qu'elle réalise (ou null)
  */
 export function lancerSeanceHyrox({ id, nom, blocs, plan = null }) {
+  if (d.enCoursHyrox) {
+    ui.modal = { type: 'deja-en-cours', hyrox: true };
+    rendre();
+    return;
+  }
   const maintenant = Date.now();
   d.enCoursHyrox = {
     id, nom, debut: maintenant, blocs: JSON.parse(JSON.stringify(blocs)),
@@ -155,7 +162,7 @@ export function lancerSeanceHyrox({ id, nom, blocs, plan = null }) {
 /** Démarre une séance type (plan ou libre). */
 function demarrerHyrox(id) {
   const s = seanceHyrox(id);
-  lancerSeanceHyrox({ id, nom: s.nom, blocs: s.blocs(d.hyroxAjust[id] || 0), plan: ui.planHyrox || null });
+  lancerSeanceHyrox({ id, nom: s.nom, blocs: s.blocs(s.fixe ? 0 : d.hyroxAjust[id] || 0), plan: ui.planHyrox || null });
 }
 
 /**
@@ -180,10 +187,31 @@ function avancerHyrox(passe, quand = null) {
   window.scrollTo(0, 0);
 }
 
+/** Revient à l'étape précédente (appui de trop) : son chrono reprend comme si elle n'était pas finie. */
+function revenirHyrox() {
+  const h = d.enCoursHyrox;
+  const x = h.splits.pop();
+  if (!x) return;
+  Object.assign(h, { b: x.b, t: x.t, e: x.e, signal: null });
+  // Une étape qui passe toute seule repart du début, sinon elle repasserait aussitôt.
+  h.debutEtape = etapeCourante().auto ? h.pause || Date.now() : h.debutEtape - x.duree * 1000;
+  enregistrer();
+}
+
+/** Heure de fin d'une séance : maintenant, ou la fin de la dernière étape si la séance a été oubliée (plus d'1 h). */
+function heureDeFin(h) {
+  if (h.b >= h.blocs.length) return h.debutEtape; // toutes les étapes sont faites : heure de fin de la dernière
+  if (h.pause) return h.pause;
+  const maintenant = Date.now();
+  const limite = Math.max(3600, 2 * (etapeCourante().duree || 0)) * 1000;
+  return maintenant - h.debutEtape > limite ? h.debutEtape : maintenant;
+}
+
 /** Clôt la séance et l'enregistre ; une séance test met aussi à jour les repères. */
 function finirHyrox() {
   const h = d.enCoursHyrox;
-  const fin = h.pause || Date.now();
+  const fin = heureDeFin(h);
+  ui.modal = null; // la fenêtre « Quitter » ou « Terminer » pouvait être ouverte
   ui.finInfos = [];
   // Séance test : les temps mesurés deviennent les repères.
   const mesures = {};
@@ -197,7 +225,7 @@ function finirHyrox() {
     if (r.rameur1k) ui.finInfos.push(`Rameur : ${mmss(r.rameur1k / 2)} /500 m`);
   }
   const s = {
-    id: `h${h.debut}`, date: aujourdhui(), debut: h.debut, fin, seance: `hyrox:${h.id}`, nom: h.nom, exercices: [],
+    id: `h${h.debut}`, date: jourDe(h.debut), debut: h.debut, fin, seance: `hyrox:${h.id}`, nom: h.nom, exercices: [],
     hyrox: { total: Math.round((fin - h.debut) / 1000), splits: h.splits, ressenti: null, ajustAvant: d.hyroxAjust[h.id] || 0 },
   };
   if (h.plan) s.plan = h.plan;
@@ -209,6 +237,14 @@ function finirHyrox() {
   ui.finId = s.id;
   rendre();
   window.scrollTo(0, 0);
+}
+
+/** Effet du ressenti sur la prochaine fois ; '' pour un circuit libre ou une séance qui ne change jamais. */
+function texteRessenti(s) {
+  const type = seanceHyrox(s.seance.slice(6));
+  if (!type || type.fixe) return '';
+  const pas = type.pasMinutes ? `${type.pasMinutes} min` : 'un tour';
+  return `Facile : ${pas} de plus la prochaine fois. Dur : ${pas} de moins.`;
 }
 
 /** Écran de fin : temps total, détail et ressenti. */
@@ -236,7 +272,7 @@ export function ecranHyroxFin() {
     <div class="carte pile u-ecart-12 u-pad-16">
       <div class="u-t-15 u-gras-600">Comment était cette séance&nbsp;?</div>
       <div class="grille3 choix-ressenti u-ecart-8">${btnR('facile', 'Facile')}${btnR('correct', 'Correct')}${btnR('dur', 'Dur')}</div>
-      ${s.seance.startsWith('hyrox:circuit:') ? '' : '<div class="petit">Facile : un tour de plus la prochaine fois. Dur : un tour de moins.</div>'}
+      ${texteRessenti(s) ? `<div class="petit">${texteRessenti(s)}</div>` : ''}
     </div>
     <div class="carte liste-perf">${detail}</div>
     ${s.seance.startsWith('hyrox:circuit:') ? '<button class="btn-principal" data-action="onglet" data-id="seances">Retour à l\'accueil</button>'
@@ -244,7 +280,6 @@ export function ecranHyroxFin() {
   </main>`;
 }
 
-/** Actions des boutons de ce fichier (attribut data-action dans le HTML). */
 /** Fenêtres de la séance Hyrox (voir fenetres.js). */
 export const fenetres = {
   'quitter-h': {
@@ -272,11 +307,29 @@ export const fenetres = {
   },
 };
 
+/** Moment du dernier changement d'étape à la main (horloge interne, insensible aux changements d'heure). */
+let dernierAppui = -Infinity;
+/** Change d'étape, sauf si c'est un double appui (doigts humides, geste trop vif) : le deuxième est ignoré. */
+function changerEtape(passe) {
+  if (performance.now() - dernierAppui < 700) return;
+  dernierAppui = performance.now();
+  if (d.enCoursHyrox.pause) actions['pause-toggle']();
+  avancerHyrox(passe);
+}
+
+/** Actions des boutons de ce fichier (attribut data-action dans le HTML). */
 export const actions = {
   'go-hyrox'(el) { demarrerHyrox(el.dataset.id); return false; },
-  'reprendre-h'() { ui.ecran = 'hyrox-seance'; garderEcranAllume(); window.scrollTo(0, 0); },
-  'etape-ok'() { avancerHyrox(false); return false; },
-  'etape-passer'() { if (d.enCoursHyrox.pause) actions['pause-toggle'](); avancerHyrox(true); return false; },
+  'reprendre-h'() {
+    ui.modal = null;
+    if (d.enCoursHyrox.pause) actions['pause-toggle']();
+    ui.ecran = 'hyrox-seance';
+    garderEcranAllume();
+    window.scrollTo(0, 0);
+  },
+  'etape-ok'() { changerEtape(false); return false; },
+  'etape-retour'() { revenirHyrox(); },
+  'etape-passer'() { changerEtape(true); return false; },
   'pause-toggle'() {
     const h = d.enCoursHyrox;
     if (h.pause) {
@@ -289,7 +342,13 @@ export const actions = {
   },
   'quitter-h'() { ui.modal = { type: 'quitter-h' }; },
   'fin-h'() { ui.modal = { type: 'fin-h' }; },
-  'pause-h'() { ui.modal = null; ui.ecran = 'hyrox'; libererEcran(); },
+  // « Revenir plus tard » : le chrono s'arrête, « Reprendre » le relance.
+  'pause-h'() {
+    ui.modal = null;
+    if (!d.enCoursHyrox.pause) actions['pause-toggle']();
+    ui.ecran = 'hyrox';
+    libererEcran();
+  },
   'terminer-h'() { ui.modal = null; finirHyrox(); return false; },
   'abandonner-h'() {
     d.enCoursHyrox = null;
@@ -302,8 +361,9 @@ export const actions = {
     const s = d.historique.find((x) => x.id === ui.finId);
     s.hyrox.ressenti = s.hyrox.ressenti === el.dataset.v ? null : el.dataset.v;
     const id = s.seance.slice(6);
-    // Un circuit libre garde ses tours : seules les séances types s'adaptent au ressenti.
-    if (!id.startsWith('circuit:')) d.hyroxAjust[id] = s.hyrox.ressenti ? ajustement(s.hyrox.ajustAvant, s.hyrox.ressenti) : s.hyrox.ajustAvant;
+    // Un circuit libre garde ses tours, comme les séances types fixes (simulations, test…).
+    const type = seanceHyrox(id);
+    if (type && !type.fixe) d.hyroxAjust[id] = s.hyrox.ressenti ? ajustement(s.hyrox.ajustAvant, s.hyrox.ressenti) : s.hyrox.ajustAvant;
     enregistrer();
   },
 };

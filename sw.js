@@ -1,6 +1,8 @@
 // Fonctionnement hors ligne (salle sans réseau).
 // Changer VERSION à chaque mise en ligne pour que le téléphone récupère la nouvelle version.
-const VERSION = 'suivi-muscu-0.11.0';
+const VERSION = 'suivi-muscu-0.12.0';
+/** Début du nom des caches de l'appli : d'autres applis du même site (heikefr.github.io) ont les leurs. */
+const PREFIXE = 'suivi-muscu-';
 const FICHIERS = [
   './',
   'index.html',
@@ -37,19 +39,21 @@ const FICHIERS = [
   'js/metier/planning.js',
   'js/metier/progression.js',
   'js/metier/stockage.js',
+  'js/metier/validation.js',
   'icons/apple-touch-icon.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FICHIERS)));
+  // cache: 'reload' : toujours les fichiers du site, jamais une ancienne copie gardée par le navigateur.
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FICHIERS.map((f) => new Request(f, { cache: 'reload' })))));
 });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((cles) => Promise.all(cles.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((cles) => Promise.all(cles.filter((k) => k.startsWith(PREFIXE) && k !== VERSION).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -62,6 +66,6 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request)),
+    caches.open(VERSION).then((c) => c.match(e.request, { ignoreSearch: true })).then((r) => r || fetch(e.request)),
   );
 });

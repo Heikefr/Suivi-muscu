@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { vide } from '../js/metier/stockage.js';
+import { vide } from '../js/metier/validation.js';
 import {
   ajouterPrevu, categorie, cleDeSeance, definirCompo, deplacerPrevu, etatSemaine, figer, joursDe, lundiDe,
   nettoyer, planSemaine, revenirSemaineType, semaineModifiee, supprimerPrevu,

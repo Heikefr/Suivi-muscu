@@ -106,14 +106,67 @@ export function importerCsv(texte) {
   return { seances: [...parDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1)), inconnus: [...inconnus] };
 }
 
-// Fusionne des séances dans l'historique (une séance de même id est remplacée).
-export function fusionner(historique, seances) {
+/**
+ * Fusionne des séances dans l'historique.
+ * Une séance déjà présente (même identifiant) est remplacée, sauf si `garder` est vrai.
+ */
+export function fusionner(historique, seances, garder = false) {
   const parId = new Map(historique.map((s) => [s.id, s]));
   let ajoutees = 0;
   for (const s of seances) {
-    if (!parId.has(s.id)) ajoutees++;
-    parId.set(s.id, s);
+    const presente = parId.has(s.id);
+    if (!presente) ajoutees++;
+    if (!presente || !garder) parId.set(s.id, s);
   }
   const res = [...parId.values()].sort((a, b) => (a.date === b.date ? (a.debut || 0) - (b.debut || 0) : a.date < b.date ? -1 : 1));
   return { historique: res, ajoutees };
+}
+
+// ---------- Sauvegardes de l'appli (déjà passées par valider(), voir validation.js) ----------
+
+/** Vrai si le téléphone contient déjà quelque chose à ne pas perdre. */
+export function telephoneUtilise(d) {
+  return Boolean(d.historique.length || d.enCours || d.enCoursHyrox || d.seancesPerso.length || d.circuits.length || d.hyroxProfil
+    || d.exclus.length || [d.records, d.notes, d.alertes, d.semaineType, d.semaines, d.recupCat, d.recupExo].some((x) => Object.keys(x).length));
+}
+
+/**
+ * Tout restaurer : le téléphone redevient comme dans la sauvegarde. Seule une séance commencée
+ * sur ce téléphone est gardée.
+ * @param exporte  date de la sauvegarde (AAAA-MM-JJ), si on la connaît : le rappel repart de là
+ */
+export function restaurer(telephone, sauvegarde, exporte = null) {
+  return {
+    ...sauvegarde,
+    enCours: telephone.enCours || sauvegarde.enCours,
+    enCoursHyrox: telephone.enCoursHyrox || sauvegarde.enCoursHyrox,
+    sauvegarde: { ...sauvegarde.sauvegarde, derniere: exporte || sauvegarde.sauvegarde.derniere },
+  };
+}
+
+/** Ajouter ce qui manque : ce qui est déjà sur le téléphone ne change pas. */
+export function completer(telephone, sauvegarde) {
+  const { historique, ajoutees } = fusionner(telephone.historique, sauvegarde.historique, true);
+  const champs = (nom) => ({ ...sauvegarde[nom], ...telephone[nom] });
+  const parId = (nom) => {
+    const ids = new Set(telephone[nom].map((x) => x.id));
+    return [...telephone[nom], ...sauvegarde[nom].filter((x) => !ids.has(x.id))];
+  };
+  // Un record et son ajustement vont ensemble : ceux du fichier ne servent que si le téléphone n'a pas de record.
+  const nouveaux = Object.keys(sauvegarde.records).filter((id) => !telephone.records[id]);
+  const avecRecord = (nom) => ({ ...telephone[nom], ...Object.fromEntries(nouveaux.filter((id) => sauvegarde[nom][id] != null).map((id) => [id, sauvegarde[nom][id]])) });
+  return {
+    ajoutees,
+    donnees: {
+      ...telephone,
+      historique,
+      exclus: [...new Set([...telephone.exclus, ...sauvegarde.exclus])],
+      records: avecRecord('records'), haltero: avecRecord('haltero'), recordsEstimes: avecRecord('recordsEstimes'),
+      seancesPerso: parId('seancesPerso'), circuits: parId('circuits'),
+      hyroxProfil: telephone.hyroxProfil || sauvegarde.hyroxProfil, hyroxAjust: champs('hyroxAjust'),
+      notes: champs('notes'), alertes: champs('alertes'), recupCat: champs('recupCat'), recupExo: champs('recupExo'),
+      semaineType: Object.keys(telephone.semaineType).length ? telephone.semaineType : sauvegarde.semaineType,
+      semaines: champs('semaines'),
+    },
+  };
 }

@@ -151,7 +151,6 @@ h2 { margin: 0; font-family: var(--titre); font-size: 22px; font-weight: 700; li
 .choix > span.mini-dessin + span, .choix > span.carre-plus + span { flex: 1; display: flex; flex-direction: column; gap: 3px; }
 .groupe-titre { font-size: 13px; color: var(--doux); font-weight: 600; margin-top: 4px; }
 .groupe-titre.h { color: #FF8A5B; }
-.exclu { opacity: .5; }
 
 /* Carte mise en avant, bandeau d'information */
 .conseillee {
@@ -286,11 +285,12 @@ button.conseillee { width: 100%; font-family: inherit; }
 .saisie-nombre span { font-size: 20px; font-weight: 600; color: var(--doux); }
 
 .toast {
-  position: fixed; left: 50%; transform: translateX(-50%);
-  top: calc(env(safe-area-inset-top) + 12px); z-index: 30;
+  /* Sous l'en-tête : les titres et les boutons du haut restent visibles, et les appuis passent au travers. */
+  position: fixed; left: 50%; transform: translateX(-50%); pointer-events: none;
+  top: calc(env(safe-area-inset-top) + 76px); z-index: 30; box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
   background: var(--texte); color: var(--fond);
   padding: 12px 16px; border-radius: 12px; font-size: 14px; font-weight: 600;
-  max-width: calc(100% - 40px); text-align: center;
+  width: max-content; max-width: calc(100% - 40px); text-align: center;
 }
 
 /* Clignotement doux (fin de récup, fin d'étape) */
@@ -464,7 +464,6 @@ button.conseillee { width: 100%; font-family: inherit; }
 .exo-tete .petit { line-height: 1.35; }
 .lien-note { align-self: flex-start; min-height: 32px; padding: 0; color: var(--doux); text-align: left; font-size: 13px; }
 .lien-note.remplie { color: var(--accent); }
-.note { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; min-height: 52px; }
 .texte-note { font-size: 15px; font-weight: 600; line-height: 1.35; white-space: pre-wrap; }
 .alerte {
   display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 14px;
@@ -513,9 +512,7 @@ button.conseillee { width: 100%; font-family: inherit; }
 }
 .serie.faite { background: var(--carte); }
 .serie.avenir { border: 1px solid var(--bord); color: var(--doux); }
-.serie.active { height: 60px; padding: 0 8px 0 14px; background: var(--carte); border: 2px solid var(--accent); }
 .serie .titre { flex: 1; font-size: 15px; font-weight: 600; }
-.serie.active .titre { font-weight: 700; }
 .rond { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--gris); }
 .lien-chiffre { background: transparent; border: none; padding: 0; text-align: left; line-height: 1; }
 .choix-reps { display: grid; gap: 10px; }
@@ -551,7 +548,6 @@ button.conseillee { width: 100%; font-family: inherit; }
 
 /* Fin de séance : chiffres clés */
 .case { display: flex; flex-direction: column; gap: 4px; text-align: left; }
-button.case { background: var(--carte); border: 1px solid var(--bord); border-radius: 16px; padding: 14px 16px; }
 .liste-perf { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 .liste-perf div { display: flex; justify-content: space-between; gap: 12px; }
 
@@ -559,6 +555,8 @@ button.case { background: var(--carte); border: 1px solid var(--bord); border-ra
 .segments { display: grid; gap: 4px; }
 .segments div { height: 6px; border-radius: 3px; background: var(--bord); }
 .segments div.on { background: var(--accent); }
+.segments div.fait { background: var(--accent); opacity: .4; }
+.semaine-passee { opacity: .55; }
 .barres-h { display: flex; gap: 4px; }
 .barres-h div { height: 4px; border-radius: 2px; background: var(--bord); }
 .barres-h div.fait { background: var(--accent); }

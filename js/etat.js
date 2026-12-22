@@ -11,10 +11,13 @@
 
 import { charger, sauver } from './metier/stockage.js';
 
-export const VERSION = '0.11';
+export const VERSION = '0.12';
 
+const lecture = charger();
+/** Vrai si les données du téléphone étaient abîmées au démarrage (une copie a été mise de côté). */
+export const donneesIllisibles = lecture.illisible;
 /** Les données enregistrées. `let` exporté : les autres fichiers voient toujours la valeur à jour. */
-export let d = charger();
+export let d = lecture.donnees;
 /** Remplace toutes les données (restauration d'une sauvegarde, remise à zéro). */
 export function remplacerDonnees(nouvelles) { d = nouvelles; }
 
@@ -29,7 +32,7 @@ export function remplacerDonnees(nouvelles) { d = nouvelles; }
  *   hp         brouillon du profil Hyrox pendant sa saisie
  *   circuit    circuit Hyrox libre en cours d'écriture (voir ecrans/circuit.js)
  *   semaine    semaine affichée sur l'accueil (0 = cette semaine, 1 = la suivante, -1 = la précédente)
- *   hyroxApercu, finId, finInfos, flash, planHyrox, qExos…   ajoutés au fil de l'eau par les écrans
+ *   hyroxApercu, finId, finInfos, flash, planHyrox, qExos, etir…   ajoutés au fil de l'eau par les écrans
  */
 export const ui = {
   ecran: 'accueil', modal: null, toast: null, exoProg: null, exoDetail: null, retour: 'exercices',

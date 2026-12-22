@@ -6,13 +6,13 @@
 // fermeture de l'appli.
 // =====================================================================
 
-import { nouveauxRecords } from '../metier/bilan.js';
+import { bornesSeance, nouveauxRecords } from '../metier/bilan.js';
 import { dureeRecup, echauffementPour } from '../metier/conseils.js';
 import { estHaltero, nomExo } from '../commun.js';
 import { d, enregistrer, rendre, ui } from '../etat.js';
-import { cibleFinale, exo, seance } from '../metier/donnees.js';
-import { bilanHaltero, planHaltero, suggestion } from '../metier/progression.js';
-import { aujourdhui, nb } from '../outils.js';
+import { cibleFinale, exo, fiche, seance } from '../metier/donnees.js';
+import { DECALAGE_MAX, bilanHaltero, planHaltero, suggestion } from '../metier/progression.js';
+import { nb } from '../outils.js';
 
 let verrouEcran = null;
 
@@ -32,11 +32,20 @@ export function libererEcran() {
   verrouEcran = null;
 }
 
+/** D'où viennent les charges d'un mouvement d'haltérophilie. */
+function raisonHaltero(def, record) {
+  if (!record) return 'Record inconnu : choisis une charge légère';
+  return `Calculé sur ton record ${d.recordsEstimes[def.id] ? 'estimé ' : ''}de ${nb(record)} kg`;
+}
+
+/** Fiche de l'exercice `e` de la séance en cours (même s'il a quitté le catalogue). */
+export const ficheDe = (e) => fiche(e.exo, e.nom);
+
 /** Construit un exercice de séance : objectif, charge conseillée et raison affichée. */
 export function preparerExo(item) {
   const def = exo(item.exo);
   const cible = cibleFinale(def, item.cible);
-  const base = { exo: item.exo, cible, reps: cible.repsMin, series: [] };
+  const base = { exo: item.exo, nom: def.nom, cible, reps: cible.repsMin, series: [] };
   if (estHaltero(def)) {
     const record = d.records[def.id] || null;
     const dec = d.haltero[def.id] || 0;
@@ -44,7 +53,7 @@ export function preparerExo(item) {
     while (plan.length < cible.series) plan.push(plan[plan.length - 1]);
     return {
       ...base, plan, charge: null, conseillee: plan[0],
-      raison: record ? `Calculé sur ton record de ${nb(record)} kg` : 'Record inconnu : choisis une charge légère',
+      raison: raisonHaltero(def, record),
     };
   }
   const sug = suggestion(def, cible, d.historique);
@@ -52,11 +61,17 @@ export function preparerExo(item) {
 }
 
 /**
- * Démarre une séance avec la liste d'exercices choisie.
+ * Démarre une séance avec la liste d'exercices choisie. S'il y en a déjà une en cours, elle n'est
+ * pas écrasée : on propose de la reprendre.
  * @param lien  { plan : séance prévue au planning, enregistree : séance enregistrée d'origine }
  */
 export function demarrer(seanceId, nom, items, lien = {}) {
   if (!items.length) return;
+  if (d.enCours) {
+    ui.modal = { type: 'deja-en-cours', hyrox: false };
+    rendre();
+    return;
+  }
   d.enCours = {
     seance: seanceId, nom, debut: Date.now(), index: 0, recup: null,
     plan: lien.plan || null, enregistree: lien.enregistree || null,
@@ -98,7 +113,7 @@ export function prochainIndex(depuis) {
 /** Enregistre la série faite, puis lance la récupération ou passe à la suite. */
 export function validerSerie(reps) {
   const e = exoCourant();
-  const def = exo(e.exo);
+  const def = ficheDe(e);
   const i = e.series.length;
   const charge = chargeSerie(e, i);
   if (!def.poidsDuCorps && charge == null) {
@@ -106,7 +121,7 @@ export function validerSerie(reps) {
     rendre();
     return;
   }
-  e.series.push({ reps: reps ?? e.reps, charge: def.poidsDuCorps ? 0 : charge, ressenti: null });
+  e.series.push({ reps: reps ?? e.reps, charge: def.poidsDuCorps ? 0 : charge, ressenti: null, t: Date.now() });
   if (d.enCours.chauffe) d.enCours.chauffe.finie = true; // une vraie série est faite : plus d'échauffement
   const exoIndex = d.enCours.index;
   const serieIndex = e.series.length - 1;
@@ -170,17 +185,21 @@ export function terminer() {
   for (const e of faits) {
     const def = exo(e.exo);
     if (!estHaltero(def)) continue;
-    const b = bilanHaltero(def, e.series, e.cible.repsMin, d.records[def.id] || null, d.haltero[def.id] || 0);
+    const avant = d.haltero[def.id] || 0;
+    const b = bilanHaltero(def, e.series, e.cible.repsMin, d.records[def.id] || null, avant, Boolean(d.recordsEstimes[def.id]));
     d.haltero[def.id] = b.decalage;
+    if (b.estime) d.recordsEstimes[def.id] = true;
     if (b.record && b.record !== d.records[def.id]) {
       ui.finInfos.push(b.recordBattu ? `Nouveau record : ${def.nom} à ${nb(b.record)} kg` : `${def.nom} : record estimé à ${nb(b.record)} kg`);
       d.records[def.id] = b.record;
+    } else if (b.reussie && avant === DECALAGE_MAX) {
+      ui.finInfos.push(`${def.nom} : tes charges sont au maximum pour un record de ${nb(b.record)} kg. S'il a progressé, mets-le à jour dans l'onglet Exercices.`);
     }
   }
   const s = {
-    id: `s${ec.debut}`, date: aujourdhui(), debut: ec.debut, fin: Date.now(),
+    id: `s${ec.debut}`, debut: ec.debut, ...bornesSeance(ec.debut, faits, Date.now()),
     seance: ec.seance, nom: ec.nom || seance(ec.seance)?.nom || ec.seance,
-    exercices: faits.map((e) => ({ exo: e.exo, nom: nomExo(e.exo), series: e.series })),
+    exercices: faits.map((e) => ({ exo: e.exo, nom: nomExo(e.exo, e.nom), series: e.series })),
   };
   // Lien avec le planning et la séance enregistrée d'origine (seulement s'il existe).
   if (ec.plan) s.plan = ec.plan;
@@ -195,11 +214,23 @@ export function terminer() {
   window.scrollTo(0, 0);
 }
 
-/** Haltéro : recalcule les charges des séries restantes quand le record change. */
-export function recalculerPlan(e, def) {
+/**
+ * Haltéro : enregistre un record saisi à la main (null pour l'oublier). L'ajustement repart de zéro,
+ * sinon les charges s'envoleraient avec un record plus haut ; les séries restantes sont recalculées.
+ */
+export function definirRecord(id, kg) {
+  if (kg) d.records[id] = kg; else delete d.records[id];
+  delete d.recordsEstimes[id];
+  delete d.haltero[id];
+  if (d.enCours && exoCourant()?.exo === id) recalculerPlan(exoCourant(), exo(id));
+  enregistrer();
+}
+
+/** Recalcule les charges des séries restantes. */
+function recalculerPlan(e, def) {
   const record = d.records[def.id] || null;
   const plan = planHaltero(def, record, d.haltero[def.id] || 0);
   while (plan.length < e.cible.series) plan.push(plan[plan.length - 1]);
   for (let i = e.series.length; i < plan.length; i++) e.plan[i] = plan[i];
-  e.raison = record ? `Calculé sur ton record de ${nb(record)} kg` : 'Record inconnu : choisis une charge légère';
+  e.raison = raisonHaltero(def, record);
 }

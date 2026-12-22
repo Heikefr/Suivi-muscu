@@ -6,6 +6,7 @@
 
 import { estHaltero, nomExo, repsTexte } from '../commun.js';
 import { d, enregistrer, ui } from '../etat.js';
+import { derniereSerie, dureeMinutes } from '../metier/bilan.js';
 import { exo } from '../metier/donnees.js';
 import { chargeDe } from '../metier/progression.js';
 import { dateLongue, esc, nb } from '../outils.js';
@@ -29,11 +30,11 @@ export function resumeSeries(series, def) {
 export function ecranFin() {
   const s = d.historique.find((h) => h.id === ui.finId);
   if (!s) { ui.ecran = 'accueil'; return ecranAccueil(); }
-  const minutes = Math.round((s.fin - s.debut) / 60000);
   const nbSeries = s.exercices.reduce((t, e) => t + e.series.length, 0);
   const volume = s.exercices.reduce((t, e) => t + e.series.reduce((v, x) => v + (exo(e.exo)?.unite === 's' ? 0 : x.reps * x.charge), 0), 0);
-  const derExo = s.exercices[s.exercices.length - 1];
-  const der = derExo.series[derExo.series.length - 1];
+  // La dernière série faite, même si les exercices ont été faits dans le désordre.
+  const { e: derExo, serie: der } = derniereSerie(s.exercices);
+  const derDef = exo(derExo.exo);
   const btnR = (v, t) => `<button data-action="ressenti-fin" data-v="${v}" class="${der.ressenti === v ? 'on' : ''}" aria-pressed="${der.ressenti === v}">${t}</button>`;
   return `<main class="ecran">
     <div class="pile u-ecart-6">
@@ -46,12 +47,13 @@ export function ecranFin() {
       ${ui.finRecords.map((r) => `<div class="u-t-15 u-gras-600">${esc(nomExo(r.exo, r.nom))} : ${texteRecord(r, exo(r.exo))} <span class="u-gras-500">(avant ${texteRecord(r.avant, exo(r.exo))})</span></div>`).join('')}
     </div>` : ''}
     <div class="grille3">
-      <div class="carte case"><span class="petit">Durée</span><span class="chiffre u-t-24">${minutes} min</span></div>
+      <div class="carte case"><span class="petit">Durée</span><span class="chiffre u-t-24">${dureeMinutes(s)} min</span></div>
       <div class="carte case"><span class="petit">Séries</span><span class="chiffre u-t-24">${nbSeries}</span></div>
       <div class="carte case"><span class="petit">Volume</span><span class="chiffre u-t-24">${Math.round(volume)} kg</span></div>
     </div>
     <div class="carte pile u-ecart-12 u-pad-16">
-      <div class="u-t-15 u-gras-600">Et la dernière série&nbsp;?</div>
+      <div class="pile u-ecart-2"><div class="u-t-15 u-gras-600">Comment était la dernière série&nbsp;?</div>
+        <div class="petit">${esc(nomExo(derExo.exo, derExo.nom))} · ${texteRecord(der, derDef)}</div></div>
       <div class="grille3 choix-ressenti u-ecart-8">${btnR('facile', 'Facile')}${btnR('correct', 'Correct')}${btnR('dur', 'Dur')}</div>
     </div>
     <div class="pile">
@@ -65,8 +67,7 @@ export function ecranFin() {
 export const actions = {
   'ressenti-fin'(el) {
     const s = d.historique.find((h) => h.id === ui.finId);
-    const e = s.exercices[s.exercices.length - 1];
-    const serie = e.series[e.series.length - 1];
+    const { serie } = derniereSerie(s.exercices);
     serie.ressenti = serie.ressenti === el.dataset.v ? null : el.dataset.v;
     enregistrer();
   },

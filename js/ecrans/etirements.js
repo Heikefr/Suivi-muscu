@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------
 // Proposés quand on termine une séance : un étirement à la fois, avec le temps
 // conseillé et un chrono que l'on lance seulement si on veut. « Passer »
-// enregistre la séance tout de suite, à tout moment.
+// enregistre la séance tout de suite, à tout moment ; la flèche revient à la séance.
 // =====================================================================
 
 import { ICONES } from '../commun.js';
@@ -56,8 +56,9 @@ export function ecranEtirements() {
   const fini = e.chrono && etatChrono(e).fini;
   return `<main class="ecran">
     <div class="ligne">
+      <button class="btn-icone" data-action="etir-retour" aria-label="Revenir à la séance">${ICONES.retour}</button>
       <div class="pile u-ecart-2 u-flex-1"><div class="sur-titre">${esc(d.enCours.nom || 'Séance')} · séance finie</div>
-        <h2>Étirements <span class="petit u-t-15">· ${minutes(e.ids)} min environ</span></h2></div>
+        <h2>Étirements <span class="petit u-t-15">· ${minutes(e.ids)} min</span></h2></div>
       <button class="btn-terminer" data-action="etir-passer">Passer</button>
     </div>
     <div class="barres-etir" aria-hidden="true">${barres}</div>
@@ -93,6 +94,8 @@ export function ticEtirement() {
 /** Actions des boutons de ce fichier (attribut data-action dans le HTML). */
 export const actions = {
   'etir-passer'() { ui.etir = null; terminer(); return false; },
+  // Pas fini, finalement : retour là où on était.
+  'etir-retour'() { ui.etir = null; ui.ecran = d.enCours.recup ? 'recup' : 'exercice'; window.scrollTo(0, 0); },
   'etir-suivant'() {
     const e = ui.etir;
     if (e.i >= e.ids.length - 1) { ui.etir = null; terminer(); return false; }

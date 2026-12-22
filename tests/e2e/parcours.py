@@ -354,8 +354,9 @@ with sync_playwright() as p:
     pg.wait_for_selector('text=Ton profil Hyrox')
     pg.fill('#hp-date', '2026-12-20')
     pg.dispatch_event('#hp-date', 'change')
-    pg.fill('[data-repere="course10k"]', '55:00')
+    pg.fill('[data-repere="course10k"]', '5500')  # le « : » s'ajoute tout seul
     pg.click('.puce:has-text("Duo")')
+    pg.click('.puce:has-text("Femme")')
     photo(pg, 'hyrox-profil')
     pg.click('[data-action="hp-ok"]')
     pg.wait_for_selector('text=Semaine 1 sur')

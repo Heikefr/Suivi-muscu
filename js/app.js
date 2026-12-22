@@ -28,10 +28,10 @@ import { actions as actionsFenetresSeance } from './ecrans/seance-fenetres.js';
 import { actions as actionsFin, ecranFin } from './ecrans/seance-fin.js';
 import { actions as actionsEtirements, ecranEtirements, ticEtirement } from './ecrans/etirements.js';
 import { actions as actionsRecup, ecranMaSeance, ecranRecup, tic } from './ecrans/seance-recup.js';
-import { d, definirRendu, ui } from './etat.js';
+import { d, definirRendu, donneesIllisibles, enregistrer, ui } from './etat.js';
 import { listeFeuille, modalHtml } from './fenetres.js';
 import { exo } from './metier/donnees.js';
-import { lireTemps, seanceHyrox } from './metier/hyrox.js';
+import { completerProfil, formaterTemps, lireTemps, seanceHyrox } from './metier/hyrox.js';
 import { nettoyer } from './metier/planning.js';
 import { demanderPersistance } from './metier/stockage.js';
 import { aujourdhui, esc, mmss } from './outils.js';
@@ -136,6 +136,9 @@ $app.addEventListener('keydown', (ev) => {
 $app.addEventListener('input', (ev) => {
   const el = ev.target;
   if (ui.hp && el.dataset.repere) {
+    // Le clavier à chiffres de l'iPhone n'a pas de « : » : il s'ajoute tout seul.
+    const propre = formaterTemps(el.value);
+    if (propre !== el.value) el.value = propre;
     ui.hp.reperes[el.dataset.repere] = el.value;
     const s = lireTemps(el.value);
     const span = document.getElementById(`al-${el.dataset.repere}`);
@@ -172,6 +175,8 @@ $app.addEventListener('change', (ev) => {
 
 demanderPersistance();
 nettoyer(d, aujourdhui());
+if (completerProfil(d.hyroxProfil, aujourdhui())) enregistrer();
+if (donneesIllisibles) ui.modal = { type: 'illisible' };
 if (d.enCours) {
   ui.ecran = d.enCours.recup ? 'recup' : 'exercice';
   garderEcranAllume();
@@ -181,37 +186,34 @@ if (d.enCours) {
 }
 rendre();
 
-// Mise à jour hors ligne : bandeau quand une nouvelle version est prête.
+// ---------- Mise à jour ----------
+
+/** Écrans où l'on compose quelque chose qui n'est pas encore enregistré : une mise à jour l'effacerait. */
+const ECRANS_BROUILLON = ['composer', 'perso', 'circuit', 'hyrox-profil', 'etirements'];
+/** Vrai si l'appli peut se recharger sans rien interrompre. */
+const tranquille = () => !d.enCours && !d.enCoursHyrox && !ui.modal && !ECRANS_BROUILLON.includes(ui.ecran);
+
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  const dejaInstallee = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.register('./sw.js').then((reg) => {
-    const proposer = (w) => {
-      if (!w || !navigator.serviceWorker.controller) return;
-      const b = document.createElement('button');
-      b.className = 'toast';
-      b.style.border = 'none';
-      b.textContent = 'Nouvelle version prête · toucher pour mettre à jour';
-      b.onclick = () => w.postMessage('activer');
-      document.body.appendChild(b);
-    };
-    // Hors séance, la nouvelle version s'installe toute seule ; pendant une séance, on propose.
-    const appliquer = (w) => {
-      if (!w || !navigator.serviceWorker.controller) return;
-      if (!d.enCours && !d.enCoursHyrox) w.postMessage('activer');
-      else proposer(w);
-    };
-    if (reg.waiting) appliquer(reg.waiting);
+    // Une nouvelle version prête s'installe seule, sinon elle attend le prochain retour dans l'appli.
+    const appliquer = () => { if (reg.waiting && navigator.serviceWorker.controller && tranquille()) reg.waiting.postMessage('activer'); };
+    appliquer();
     reg.addEventListener('updatefound', () => {
       const w = reg.installing;
-      w?.addEventListener('statechange', () => { if (w.state === 'installed') appliquer(w); });
+      w?.addEventListener('statechange', () => { if (w.state === 'installed') appliquer(); });
     });
     // Vérifie s'il y a une mise à jour à chaque retour dans l'appli.
     reg.update().catch(() => {});
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') reg.update().catch(() => {});
+      if (document.visibilityState !== 'visible') return;
+      appliquer();
+      reg.update().catch(() => {});
     });
   }).catch(() => {});
   let recharge = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!recharge) { recharge = true; location.reload(); }
+    // Première installation : rien à recharger, les fichiers sont déjà les bons.
+    if (dejaInstallee && !recharge) { recharge = true; location.reload(); }
   });
 }

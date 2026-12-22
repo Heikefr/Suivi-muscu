@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { EXERCICES, exo } from '../js/metier/donnees.js';
 import {
   musclePrincipal, seriesParMuscle, niveauMuscle, musclesOublies, meilleureSerie, records, nouveauxRecords,
-  rappelSauvegarde, CORPS_ENTIER,
+  rappelSauvegarde, CORPS_ENTIER, bornesSeance, derniereSerie, dureeMinutes,
 } from '../js/metier/bilan.js';
 import { MUSCLES_CARTE } from '../js/carte-muscles.js';
 
@@ -51,4 +51,29 @@ test('rappel de sauvegarde', () => {
   assert.equal(rappelSauvegarde({ derniere: '2026-11-10', rappel: 7 }, h(['2026-11-12']), '2026-11-15'), null);
   assert.equal(rappelSauvegarde({ derniere: '2026-11-06', rappel: 7 }, h(['2026-11-01']), '2026-11-15'), null);
   assert.equal(rappelSauvegarde({ derniere: '2026-11-01', rappel: 0 }, h(['2026-11-10']), '2026-11-15'), null);
+});
+
+test('dernière série faite, même si les exercices ont été faits dans le désordre', () => {
+  const e = (exo, ...t) => ({ exo, series: t.map((x) => ({ reps: 8, charge: 20, t: x })) });
+  assert.equal(derniereSerie([e('a', 50, 60), e('b', 10, 20)]).e.exo, 'a');
+  const sansHeure = [{ exo: 'a', series: [{ reps: 8 }] }, { exo: 'b', series: [{ reps: 8 }, { reps: 7 }] }];
+  assert.equal(derniereSerie(sansHeure).serie.reps, 7);
+});
+
+test('date et durée : minuit, séance oubliée, reprise le lendemain', () => {
+  const min = 60000;
+  const debut = new Date(2026, 11, 21, 23, 30).getTime();
+  const e = (...minutes) => [{ series: minutes.map((m) => ({ t: debut + m * min })) }];
+  const duree = (b) => dureeMinutes({ debut, ...b });
+  // Finie à 0 h 30 : reste au 21.
+  const minuit = bornesSeance(debut, e(10, 30, 55), debut + 60 * min);
+  assert.deepEqual([minuit.date, duree(minuit)], ['2026-12-21', 60]);
+  // Oubliée puis terminée 15 h plus tard : elle s'arrête à la dernière série.
+  const oubliee = bornesSeance(debut, e(10, 30, 50), debut + 900 * min);
+  assert.deepEqual([oubliee.date, duree(oubliee)], ['2026-12-21', 50]);
+  // Mise en pause puis reprise le lendemain : la nuit ne compte pas.
+  const reprise = bornesSeance(debut, e(10, 20, 900, 910), debut + 912 * min);
+  assert.deepEqual([reprise.date, duree(reprise)], ['2026-12-22', 32]);
+  // Séance commencée avec la 0.11 (séries sans heure).
+  assert.equal(duree(bornesSeance(debut, [{ series: [{ reps: 8 }] }], debut + 45 * min)), 45);
 });

@@ -65,18 +65,30 @@ export function ecranRecords() {
     ${tous.length ? `<div class="carte liste-records">${tous.map(([id, r]) => ligne(nomExo(id, r.nom), texteRecord(r, exo(id)), ilYa(r.date))).join('')}</div>`
     : '<div class="carte petit u-t-15">Aucun record pour l\'instant : ils apparaîtront après ta première séance.</div>'}
     ${haltero.length ? `<div class="sur-titre">Haltérophilie · record sur 1 répétition</div>
-      <div class="carte liste-records theme-haltero">${haltero.map(([id, v]) => ligne(nomExo(id), `${nb(v)} kg`, 'sert à calculer tes charges')).join('')}</div>` : ''}
+      <div class="carte liste-records theme-haltero">${haltero.map(([id, v]) => ligne(nomExo(id), `${nb(v)} kg`, `${d.recordsEstimes[id] ? 'estimé par l\'appli · ' : ''}sert à calculer tes charges`)).join('')}</div>` : ''}
   </main>`;
+}
+
+/** Les 12 dernières séances, muscu et Hyrox. */
+function blocDernieresSeances() {
+  const lignes = [...d.historique].sort((a, b) => (a.date === b.date ? (b.debut || 0) - (a.debut || 0) : a.date < b.date ? 1 : -1)).slice(0, 12).map((s) => `
+    <button class="choix u-hmin-56" data-action="voir-seance" data-id="${esc(s.id)}">
+      <span><span class="nom u-t-15">${esc(s.nom || s.seance)}</span><span class="petit">${dateLongue(s.date)} · ${s.hyrox ? `Hyrox · ${mmss(s.hyrox.total)}` : `${s.exercices.length} exercice${s.exercices.length > 1 ? 's' : ''}`}</span></span>
+      ${ICONES.suite}
+    </button>`).join('');
+  return `<div class="pile u-ecart-8"><div class="sur-titre">Dernières séances</div>${lignes}</div>`;
 }
 
 /** Onglet Progression. */
 export function ecranProgression() {
   const liste = exosAvecHistorique();
   if (!liste.length) {
+    // Aucune séance de muscu : rien à tracer, mais les séances Hyrox restent consultables.
+    const hyrox = d.historique.length > 0;
     return `<main class="ecran avec-nav">
       <div class="pile u-ecart-6"><div class="sur-titre">Tes charges séance après séance</div><h1>Progression</h1></div>
-      <div class="carte petit u-t-15">Aucune séance pour l'instant. Fais ta première séance, ou importe ton ancien suivi depuis les réglages.</div>
-      <button class="btn-secondaire" data-action="ecran" data-id="reglages">Ouvrir les réglages</button>
+      <div class="carte petit u-t-15">${hyrox ? 'Tes courbes et tes records apparaîtront après ta première séance de musculation.' : 'Aucune séance pour l\'instant. Fais ta première séance, ou importe ton ancien suivi depuis les réglages.'}</div>
+      ${hyrox ? blocDernieresSeances() : '<button class="btn-secondaire" data-action="ecran" data-id="reglages">Ouvrir les réglages</button>'}
     </main>${nav('progression')}`;
   }
   const sel = liste.find((x) => x.id === ui.exoProg) || liste[0];
@@ -107,12 +119,6 @@ export function ecranProgression() {
     </button>`;
   }).join('');
 
-  const seancesRecentes = [...d.historique].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 12).map((s) => `
-    <button class="choix u-hmin-56" data-action="voir-seance" data-id="${esc(s.id)}">
-      <span><span class="nom u-t-15">${esc(s.nom || s.seance)}</span><span class="petit">${dateLongue(s.date)} · ${s.hyrox ? `Hyrox · ${mmss(s.hyrox.total)}` : `${s.exercices.length} exercices`}</span></span>
-      ${ICONES.suite}
-    </button>`).join('');
-
   return `<main class="ecran avec-nav">
     <div class="pile u-ecart-6"><div class="sur-titre">Tes charges séance après séance</div><h1>Progression</h1></div>
     ${blocMuscles()}
@@ -130,7 +136,7 @@ export function ecranProgression() {
       <div class="dates" style="${cols}">${passe.map((p) => `<div>${dateCourte(p.date)}</div>`).join('')}</div>
     </div>
     <div class="pile u-ecart-8"><div class="sur-titre">Tous les exercices</div>${lignes}</div>
-    <div class="pile u-ecart-8"><div class="sur-titre">Dernières séances</div>${seancesRecentes}</div>
+    ${blocDernieresSeances()}
   </main>${nav('progression')}`;
 }
 
@@ -192,7 +198,7 @@ export function ecranDetail() {
     ${d.notes[def.id] ? `<div class="carte pile u-ecart-2"><div class="petit">Mes réglages</div><div class="texte-note">${esc(d.notes[def.id])}</div></div>` : ''}
     ${h ? `<div class="carte pile u-ecart-8">
       <div class="ligne"><div class="u-flex-1 u-gras-600">Ton record (1 rep)</div><div class="chiffre u-t-24">${d.records[def.id] ? nb(d.records[def.id]) + ' kg' : '—'}</div></div>
-      <div class="petit">Les charges sont calculées en % de ce record : ${def.pcts.map((x) => x + ' %').join(' · ')}.</div>
+      <div class="petit">${d.recordsEstimes[def.id] ? 'Record estimé par l\'appli, réajusté à chaque séance réussie. ' : ''}Les charges sont calculées en % de ce record : ${def.pcts.map((x) => x + ' %').join(' · ')}.</div>
       <button class="btn-secondaire" data-action="record" data-id="${def.id}">Modifier mon record</button>
     </div>` : ''}
     <div class="carte pile u-ecart-8">
@@ -204,7 +210,6 @@ export function ecranDetail() {
   </main>`;
 }
 
-/** Actions des boutons de ce fichier (attribut data-action dans le HTML). */
 /** Fenêtres de la progression (voir fenetres.js). */
 export const fenetres = {
   // Résumé d'une séance de l'historique (depuis la progression, ou un jour de l'accueil : m.jour).
@@ -224,6 +229,7 @@ export const fenetres = {
   },
 };
 
+/** Actions des boutons de ce fichier (attribut data-action dans le HTML). */
 export const actions = {
   prog(el) { ui.exoProg = el.dataset.id; window.scrollTo({ top: 0, behavior: 'smooth' }); },
   'voir-seance'(el) { ui.modal = { type: 'seance', id: el.dataset.id, jour: el.dataset.jour || null }; },

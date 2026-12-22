@@ -6,10 +6,11 @@
 
 import { ICONES, nomExo } from '../commun.js';
 import { VERSION, d, enregistrer, remplacerDonnees, rendre, toast, ui } from '../etat.js';
-import { fusionner, importerCsv } from '../metier/import.js';
-import { valider, vide } from '../metier/stockage.js';
+import { completerProfil } from '../metier/hyrox.js';
+import { completer, fusionner, importerCsv, restaurer, telephoneUtilise } from '../metier/import.js';
+import { valider, vide } from '../metier/validation.js';
 import { CATEGORIES_RECUP, RECUP_MAX, RECUP_MIN, RECUP_PAS, recupCategorie } from '../metier/conseils.js';
-import { aujourdhui, dateLongue, esc, mmss } from '../outils.js';
+import { aujourdhui, dateLongue, esc, jourDe, mmss } from '../outils.js';
 import { blocSemaineType } from './planning.js';
 
 export function ecranReglages() {
@@ -68,41 +69,46 @@ export function ecranReglages() {
   </main>`;
 }
 
-/** Lit un fichier choisi par l'utilisateur : sauvegarde (.json) ou ancien tableur (.csv). */
+/**
+ * Lit un fichier choisi par l'utilisateur : sauvegarde (.json) ou ancien tableur (.csv).
+ * Pour une sauvegarde, si le téléphone a déjà des données, on demande quoi en faire (fenêtre « import-choix »).
+ */
 export async function importerFichier(fichier) {
-  const texte = await fichier.text();
   try {
-    let seances;
-    let inconnus = [];
+    const texte = await fichier.text();
     if (texte.trim().startsWith('{')) {
-      const v = valider(JSON.parse(texte));
-      if (!v) throw new Error("Ce fichier n'est pas une sauvegarde de l'appli.");
-      seances = v.historique;
-      d.exclus = [...new Set([...d.exclus, ...v.exclus])];
-      d.records = { ...v.records, ...d.records };
-      d.haltero = { ...v.haltero, ...d.haltero };
-      const ids = new Set(d.seancesPerso.map((s) => s.id));
-      d.seancesPerso = [...d.seancesPerso, ...v.seancesPerso.filter((s) => !ids.has(s.id))];
-      const idsC = new Set(d.circuits.map((c) => c.id));
-      d.circuits = [...d.circuits, ...v.circuits.filter((c) => !idsC.has(c.id))];
-      if (!Object.keys(d.semaineType).length) d.semaineType = v.semaineType;
+      const lu = JSON.parse(texte);
+      const contenu = valider(lu);
+      if (!contenu) throw new Error("Ce fichier n'est pas une sauvegarde de l'appli.");
+      const exporte = Date.parse(lu.exporte) ? jourDe(Date.parse(lu.exporte)) : null;
+      if (telephoneUtilise(d)) ui.modal = { type: 'import-choix', contenu, exporte };
+      else toutRestaurer(contenu, exporte);
     } else {
-      ({ seances, inconnus } = importerCsv(texte));
+      const { seances, inconnus } = importerCsv(texte);
+      if (!seances.length) throw new Error('Aucune séance trouvée dans ce fichier.');
+      const { historique, ajoutees } = fusionner(d.historique, seances);
+      d.historique = historique;
+      enregistrer();
+      ui.modal = { type: 'import', ajoutees, maj: seances.length - ajoutees, inconnus };
     }
-    if (!seances.length) throw new Error('Aucune séance trouvée dans ce fichier.');
-    const { historique, ajoutees } = fusionner(d.historique, seances);
-    d.historique = historique;
-    enregistrer();
-    ui.modal = { type: 'import', ajoutees, maj: seances.length - ajoutees, inconnus };
   } catch (e) {
     ui.modal = null;
-    toast(e.message || 'Fichier illisible');
+    toast(e instanceof SyntaxError ? 'Fichier illisible ou incomplet' : e.message || 'Fichier illisible');
     return;
   }
   rendre();
 }
 
-/** Actions des boutons de ce fichier (attribut data-action dans le HTML). */
+/** Remplace les données du téléphone par celles de la sauvegarde. */
+function toutRestaurer(contenu, exporte) {
+  remplacerDonnees(restaurer(d, contenu, exporte));
+  completerProfil(d.hyroxProfil, aujourdhui()); // sauvegarde d'avant la 0.12 : le plan Hyrox n'a pas de date de départ
+  enregistrer();
+  ui.modal = { type: 'import', restaure: true, total: d.historique.length };
+}
+
+const nbSeances = (n) => `${n} séance${n > 1 ? 's' : ''}`;
+
 /** Fenêtres des réglages (voir fenetres.js). */
 export const fenetres = {
   effacer: {
@@ -111,15 +117,41 @@ export const fenetres = {
       <button class="btn-secondaire btn-danger" data-action="effacer-ok">Oui, tout effacer</button>
       <button class="btn-principal" data-action="fermer">Annuler</button>`,
   },
+  // Affichée au démarrage si les données du téléphone étaient abîmées (voir app.js).
+  illisible: {
+    html: () => `<h2>Tes données étaient abîmées</h2>
+      <div class="u-t-15">L'appli n'a pas pu tout relire. Une copie a été mise de côté sur ce téléphone, rien n'est effacé.</div>
+      <div class="u-t-15">Le plus simple : importe ta dernière sauvegarde.</div>
+      <button class="btn-principal" data-action="ecran" data-id="reglages">Ouvrir les réglages</button>
+      <button class="btn-secondaire" data-action="fermer">Plus tard</button>`,
+  },
+  'import-choix': {
+    html: (m) => `<h2>Que faire de cette sauvegarde&nbsp;?</h2>
+      <div class="u-t-15">${m.exporte ? `Sauvegarde du ${dateLongue(m.exporte)} : ` : 'Sauvegarde : '}${nbSeances(m.contenu.historique.length)}.<br>Sur ce téléphone : ${nbSeances(d.historique.length)}.</div>
+      <button class="btn-principal" data-action="import-completer">Ajouter ce qui manque</button>
+      <div class="petit">Rien de ce qui est sur ce téléphone ne change.</div>
+      <button class="btn-secondaire btn-danger" data-action="import-restaurer">Tout remplacer par la sauvegarde</button>
+      <div class="petit">Séances, records, réglages et planning redeviennent ceux de la sauvegarde. Ce qui a été fait depuis est perdu.</div>
+      <button class="btn-secondaire" data-action="fermer">Annuler</button>`,
+  },
   import: {
-    html: (m) => `<h2>Import terminé</h2>
-      <div class="u-t-15">${m.ajoutees} séance${m.ajoutees > 1 ? 's' : ''} ajoutée${m.ajoutees > 1 ? 's' : ''}${m.maj ? `, ${m.maj} mise${m.maj > 1 ? 's' : ''} à jour` : ''}.</div>
+    html: (m) => `<h2>${m.restaure ? 'Sauvegarde restaurée' : 'Import terminé'}</h2>
+      <div class="u-t-15">${m.restaure ? `${nbSeances(m.total)}, avec tous tes réglages.` : `${nbSeances(m.ajoutees)} ajoutée${m.ajoutees > 1 ? 's' : ''}${m.maj ? `, ${m.maj} mise${m.maj > 1 ? 's' : ''} à jour` : ''}${m.complet ? ', avec les réglages qui manquaient' : ''}.`}</div>
       ${m.inconnus?.length ? `<div class="petit">Gardés dans l'historique mais absents du catalogue : ${m.inconnus.map(esc).join(', ')}.</div>` : ''}
       <button class="btn-principal" data-action="fermer">OK</button>`,
   },
 };
 
+/** Actions des boutons de ce fichier (attribut data-action dans le HTML). */
 export const actions = {
+  'import-restaurer'() { toutRestaurer(ui.modal.contenu, ui.modal.exporte); },
+  'import-completer'() {
+    const { donnees, ajoutees } = completer(d, ui.modal.contenu);
+    remplacerDonnees(donnees);
+    completerProfil(d.hyroxProfil, aujourdhui());
+    enregistrer();
+    ui.modal = { type: 'import', ajoutees, complet: true };
+  },
   effacer() { ui.modal = { type: 'effacer' }; },
   'effacer-ok'() {
     remplacerDonnees(vide());

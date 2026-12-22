@@ -1,10 +1,11 @@
 // =====================================================================
-// Bilans tirés de l'historique : muscles de la semaine, records
-// et rappel de sauvegarde.
+// Bilans tirés de l'historique : muscles de la semaine, records,
+// durée d'une séance et rappel de sauvegarde.
 // ---------------------------------------------------------------------
 // Fonctions pures (aucun affichage) : testées par tests/bilan.test.js.
 // =====================================================================
 
+import { jourDe } from '../outils.js';
 import { normaliser } from './donnees.js';
 
 // ---------- Muscles travaillés ----------
@@ -119,6 +120,38 @@ export function nouveauxRecords(historiqueAvant, seance) {
     if (top && avant[e.exo] && bat(top, avant[e.exo])) liste.push({ exo: e.exo, nom: e.nom, ...top, avant: avant[e.exo] });
   }
   return liste;
+}
+
+// ---------- Date et durée d'une séance de muscu ----------
+// Chaque série garde son heure (t, en millisecondes) depuis la version 0.12.
+
+/** Au-delà de ce temps sans série, la séance était en pause ou oubliée (30 min). */
+const OUBLI = 30 * 60 * 1000;
+
+/** La série faite en dernier, et son exercice. Sans heure (anciennes séances) : la dernière de la liste. */
+export function derniereSerie(exercices) {
+  let res = null;
+  for (const e of exercices) for (const serie of e.series) if (!res || (serie.t || 0) >= (res.serie.t || 0)) res = { e, serie };
+  return res;
+}
+
+/**
+ * Date, fin et pauses d'une séance qu'on termine.
+ * Finie après minuit ou oubliée : elle reste au jour où elle a commencé, et s'arrête à la dernière série.
+ * Reprise un autre jour : elle est rangée au jour de la dernière série.
+ */
+export function bornesSeance(debut, exercices, maintenant) {
+  const heures = exercices.flatMap((e) => e.series.map((s) => s.t)).filter(Boolean).sort((a, b) => a - b);
+  const derniere = heures[heures.length - 1];
+  const fin = derniere && maintenant - derniere > OUBLI ? derniere : maintenant;
+  const points = [debut, ...heures, fin];
+  const pause = heures.length ? points.slice(1).reduce((t, x, i) => t + (x - points[i] > OUBLI ? x - points[i] : 0), 0) : 0;
+  return { date: jourDe(derniere - debut > 6 * 3600 * 1000 ? derniere : debut), fin, pause };
+}
+
+/** Durée d'une séance en minutes, pauses déduites. */
+export function dureeMinutes(s) {
+  return Math.max(1, Math.round(((s.fin || 0) - (s.debut || 0) - (s.pause || 0)) / 60000));
 }
 
 // ---------- Rappel de sauvegarde ----------

@@ -61,7 +61,7 @@ export function ecranComposer() {
       <div class="pile u-flex-1 u-ecart-2"><div class="sur-titre">${c.avance ? 'Prévoir les exercices' : 'Composer ta séance'}</div><h1 class="u-t-26">${esc(s.nom)}</h1></div>
     </div>
     <div class="puces">${c.mode === 'prevue' ? puce('prevue', 'Prévue à l\'avance') : ''}${puce('suggestion', 'Suggestion')}${puce('derniere', 'Comme la dernière fois')}${puce('courte', 'Courte')}</div>
-    <div class="petit">${c.avance ? 'Choisis tes exercices maintenant : le poids conseillé sera calculé le jour de la séance.' : 'Touche une tuile pour changer l\'exercice. Tu pourras revenir à cette vue pendant la séance.'}</div>
+    <div class="petit">${c.jamaisFaite ? 'Tu n\'as pas encore fait cette séance : voici une suggestion. ' : ''}${c.avance ? 'Choisis tes exercices maintenant : le poids conseillé sera calculé le jour de la séance.' : 'Touche une tuile pour changer l\'exercice. Tu pourras revenir à cette vue pendant la séance.'}</div>
     <div class="tuiles">
       ${items}
       <button class="tuile ajout" data-action="choix" data-i="-1"><span class="carre-plus">${ICONES.plus}</span><span class="nom">Ajouter un exercice</span></button>
@@ -239,8 +239,11 @@ export const actions = {
   choisir(el) {
     const i = Number(el.dataset.i);
     const def = exo(el.dataset.id);
-    if (i >= 0) Object.assign(ui.compo.cases[i], { exo: def.id, raison: '' });
-    else ui.compo.cases.push({ role: def.groupe, options: [], cible: def.cible, exo: def.id, raison: '' });
+    if (i >= 0) {
+      // Une variante prévue garde l'objectif de la case ; un exercice venu d'ailleurs prend celui de sa fiche.
+      const cas = ui.compo.cases[i];
+      Object.assign(cas, { exo: def.id, raison: '', cible: cas.options.includes(def.id) ? cas.cible : def.cible });
+    } else ui.compo.cases.push({ role: def.groupe, options: [], cible: def.cible, exo: def.id, raison: '' });
     ui.modal = null;
   },
   retirer(el) { ui.compo.cases.splice(Number(el.dataset.i), 1); },

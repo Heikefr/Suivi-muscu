@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   SEANCES_HYROX, genererPlan, semainesRestantes, phaseSemaine, allureTexte, lireTemps, ecrireTemps,
   reperesDepuisTest, suggestionLibre, ajustement, repartitionConseillee, niveauCharges, noteCharge,
+  completerProfil, dureeSeance, formaterTemps, semaineEnCours,
 } from '../js/metier/hyrox.js';
 import { dessinExiste } from '../js/illustrations.js';
 
@@ -122,4 +123,50 @@ test('circuit : blocs, validité, durée', () => {
   assert.ok(circuitValide(c));
   assert.ok(!circuitValide({ etapes: [{ type: 'repos', unite: 's', valeur: 60 }] }));
   assert.equal(dureeCircuit(c), 25); // (330 + 60) × 4 ≈ 26 min → 25
+});
+
+// ---------- Plan d'une semaine à l'autre, durées, saisie des temps ----------
+
+test('le plan avance de semaine en semaine et fait tourner toutes les séances', () => {
+  const profil = { mode: 'competition', date: '2027-04-11', hyroxParSemaine: 2 };
+  assert.ok(completerProfil(profil, '2026-12-23')); // profil créé avant la 0.12
+  assert.equal(profil.debutPlan, '2026-12-21');
+  assert.equal(completerProfil(profil, '2027-01-20'), false); // la date de départ ne bouge plus
+  const vues = [];
+  for (let i = 0; i < 16; i++) {
+    const jour = new Date(Date.UTC(2026, 11, 23 + i * 7)).toISOString().slice(0, 10);
+    const w = semaineEnCours(genererPlan(profil, jour), jour);
+    assert.equal(w.index, i);
+    vues.push(w.items.filter((x) => x.id).map((x) => x.id));
+  }
+  assert.notDeepEqual(vues[0], vues[1]);
+  for (const id of ['course-facile', 'ergo', 'force-hyrox', 'intervalles-course', 'course-ateliers']) assert.ok(vues.flat().filter((x) => x === id).length >= 3, id);
+  assert.equal(vues[14][0], 'demi-simulation'); // la semaine du pic commence toujours par elle
+  assert.deepEqual(vues[15], ['activation']);
+});
+
+test('le dimanche fait partie de la semaine en cours', () => {
+  const plan = genererPlan({ date: '2027-04-11', debutPlan: '2026-12-21' }, '2027-01-10');
+  assert.equal(semaineEnCours(plan, '2027-01-10').debut, '2027-01-04');
+  assert.equal(semaineEnCours(plan, '2027-01-11').debut, '2027-01-11');
+});
+
+test('séances fixes : le ressenti n\'y change rien, et inversement', () => {
+  for (const s of SEANCES_HYROX) assert.equal(JSON.stringify(s.blocs(0)) === JSON.stringify(s.blocs(1)), Boolean(s.fixe), s.id);
+});
+
+test('durée d\'une séance : allures moyennes, ou celles de la personne', () => {
+  const blocs = SEANCES_HYROX.find((s) => s.id === 'intervalles-course').blocs(0);
+  assert.equal(dureeSeance(blocs), 70);
+  assert.ok(dureeSeance(blocs, { course10k: 4200 }) > 70);
+  for (const s of SEANCES_HYROX) assert.ok(dureeSeance(s.blocs(0)) >= 30, s.id);
+});
+
+test('temps tapé sans « : » (clavier à chiffres de l\'iPhone)', () => {
+  assert.deepEqual(['5', '55', '550', '5500', '10230', '55:00', ''].map(formaterTemps), ['5', '55', '5:50', '55:00', '1:02:30', '55:00', '']);
+  assert.equal(lireTemps('55:75'), null);
+});
+
+test('catégorie pas encore choisie : pas de charge en kilos', () => {
+  assert.equal(niveauCharges({ mode: 'libre' }), null);
 });

@@ -39,7 +39,7 @@ export function infoExo(id) {
   const def = exo(id);
   if (estHaltero(def)) {
     const r = d.records[id];
-    return r ? `record ${nb(r)} kg` : 'record à définir';
+    return r ? `record ${d.recordsEstimes[id] ? 'estimé ' : ''}${nb(r)} kg` : 'record à définir';
   }
   const passe = historiqueExo(d.historique, id);
   if (!passe.length) return def.poidsDuCorps ? 'Poids du corps · jamais fait' : 'jamais fait';

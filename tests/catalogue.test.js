@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EXERCICES, SEANCES, GROUPES, exo } from '../js/metier/donnees.js';
 import { dessinExiste } from '../js/illustrations.js';
-import { choisirPourCase, planHaltero, bilanHaltero } from '../js/metier/progression.js';
+import { bilanHaltero, choisirPourCase, planHaltero, stagne, suggestion } from '../js/metier/progression.js';
 
 test('catalogue cohérent', () => {
   const ids = new Set();
@@ -80,4 +80,36 @@ test('noms anglais en haltérophilie, recherche aussi en français', async () =>
   assert.ok(trouve('squat avant').includes('squat-avant'));
   assert.ok(trouve('front').includes('squat-avant'));
   assert.ok(trouve('').length === tous.length);
+});
+
+test('suggestion : même poids mais des reps gagnées → on garde, et le poids monte', () => {
+  const h = [8, 9, 10].map((r, i) => s(`2026-11-0${i + 1}`, 'push', 'dc-halteres', 20, [r, r, r]));
+  const c = { ...cas, cible: { series: 3, repsMin: 8, repsMax: 10 } };
+  assert.equal(choisirPourCase(c, h, [], 'push').exo, 'dc-halteres');
+  assert.equal(suggestion(exo('dc-halteres'), c.cible, h).charge, 22);
+});
+
+test('stagnation : 3 séances à la même charge sans rep gagnée', () => {
+  const cible = { series: 3, repsMin: 8, repsMax: 10 };
+  const passe = (...l) => l.map((reps) => ({ series: reps.map((r) => ({ reps: r, charge: 40 })) }));
+  assert.equal(stagne(passe([9, 8, 8], [9, 8, 8]), cible), false); // 2 séances : trop tôt
+  assert.equal(stagne(passe([9, 8, 8], [9, 8, 8], [9, 8, 8]), cible), true);
+  assert.equal(stagne(passe([9, 8, 8], [9, 8, 8], [9, 9, 8]), cible), false);
+  assert.equal(stagne(passe([8, 8, 8], [8, 8, 8], [8, 8, 8, 8]), cible), true); // une série de plus n'est pas un progrès
+  assert.equal(stagne(passe([10, 10, 10], [10, 10, 10], [10, 10, 10]), cible), false); // la charge va monter
+});
+
+test('haltéro : un départ prudent ne bloque plus les charges, un record saisi n\'est pas réestimé', () => {
+  const def = exo('arrache');
+  let [record, decalage, estime] = [null, 0, false];
+  const lourdes = [];
+  for (let i = 0; i < 15; i++) {
+    const plan = planHaltero(def, record, decalage).map((x) => x ?? 40);
+    lourdes.push(Math.max(...plan));
+    ({ record, decalage, estime } = bilanHaltero(def, plan.map((charge) => ({ reps: 2, charge })), 2, record, decalage, estime));
+  }
+  assert.ok(estime && lourdes[14] >= 55, `charges : ${lourdes}`);
+  for (let i = 1; i < 15; i++) assert.ok(lourdes[i] <= lourdes[i - 1] + 2.5, 'pas de saut brutal');
+  const connu = bilanHaltero(def, [{ reps: 2, charge: 54 }], 2, 60, 15, false);
+  assert.deepEqual([connu.record, connu.decalage, connu.reussie], [60, 15, true]);
 });

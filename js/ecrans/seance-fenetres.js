@@ -14,13 +14,12 @@ import {
   CATEGORIES_RECUP, RECUP_MAX, RECUP_MIN, RECUP_PAS, ZONES, categorieRecup, dureeRecup, recupCategorie,
 } from '../metier/conseils.js';
 import { EXERCICES, correspond, exo } from '../metier/donnees.js';
-import { chargeSerie, exoCourant, preparerExo, prochainIndex, recalculerPlan, terminer } from '../moteur/seance.js';
+import { chargeSerie, definirRecord, exoCourant, ficheDe, preparerExo, prochainIndex } from '../moteur/seance.js';
 import { aujourdhui, esc, lireNombre, mmss, nb } from '../outils.js';
-import { proposerEtirements } from './etirements.js';
 import { tuilesSuivant } from './seance-recup.js';
 
 /** Thème haltérophilie (orange) si l'exercice en cours en est un. */
-const themeExo = () => (d.enCours && estHaltero(exo(exoCourant().exo)) ? 'theme-haltero' : '');
+const themeExo = () => (d.enCours && estHaltero(ficheDe(exoCourant())) ? 'theme-haltero' : '');
 
 /** Réglage du temps de récup propre à un exercice (fenêtre Options). */
 function blocRecupExo(def) {
@@ -43,7 +42,7 @@ function stepperPoids(valeur, { moins, plus, quoi = 'charge', id = '', aria = 'T
 /** Fenêtre Options : poids (et record en haltérophilie), remplacer, récup, passer. */
 function fenetreOptions() {
   const e = exoCourant();
-  const def = exo(e.exo);
+  const def = ficheDe(e);
   const dansSeance = d.enCours.exercices.map((x) => x.exo);
   const alts = EXERCICES.filter((x) => x.groupe === def.groupe && x.id !== def.id && !d.exclus.includes(x.id) && !dansSeance.includes(x.id));
   const fait = e.series.length;
@@ -109,7 +108,7 @@ export const fenetres = {
       const titre = m.quoi === 'record' ? 'Record (1 rep)' : 'Charge';
       return `<div class="label petit">${esc(m.sous)}</div><h2>${titre}</h2>
         <label class="saisie-nombre">
-          <input id="saisie-valeur" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="${m.valeur == null ? '' : nb(m.valeur)}" placeholder="0" aria-label="${titre} en kilos">
+          <input id="saisie-valeur" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="${m.refuse != null ? esc(m.refuse) : m.valeur == null ? '' : nb(m.valeur)}" placeholder="0" aria-label="${titre} en kilos">
           <span>kg</span>
         </label>
         <div class="petit">Virgule acceptée : 1,25 · 21,25 · 102,5…${m.quoi === 'etape' ? ' Laisse vide pour la charge de compétition.' : ''}</div>
@@ -146,11 +145,11 @@ export const fenetres = {
     html: (m) => {
       const a = d.alertes[m.exo];
       return `<h2>Douleur ou gêne</h2>
-        <div class="petit">${esc(nomExo(m.exo))} · tu seras prévenu la prochaine fois que tu feras cet exercice.</div>
+        <div class="petit">${esc(nomExo(m.exo))} · un rappel s'affichera la prochaine fois que tu feras cet exercice.</div>
         <div class="sur-titre">Où&nbsp;?</div>
         <div class="puces">${ZONES.map(([z, t]) => `<button class="puce ${m.zone === z ? 'on' : ''}" data-action="gene-zone" data-z="${z}" aria-pressed="${m.zone === z}">${t}</button>`).join('')}</div>
         <label class="pile u-ecart-6"><span class="petit">Ce que tu as ressenti (facultatif)</span>
-          <textarea id="gene-note" class="champ zone-texte" maxlength="140" rows="3" placeholder="Ex. pincement en haut du mouvement">${esc(a?.date === aujourdhui() ? a.note : '')}</textarea>
+          <textarea id="gene-note" class="champ zone-texte" maxlength="140" rows="3" placeholder="Ex. pincement en haut du mouvement">${esc(m.note ?? (a?.date === aujourdhui() ? a.note : ''))}</textarea>
         </label>
         <div class="petit">Si une douleur revient ou persiste, parles-en à un professionnel de santé.</div>
         <button class="btn-principal" data-action="gene-ok">Enregistrer</button>
@@ -164,6 +163,25 @@ export const fenetres = {
       <div class="petit">${esc(nomExo(exoCourant().exo))} reviendra juste après.</div>
       ${tuilesSuivant(-1, d.enCours.index)}
       <button class="btn-principal" data-action="fermer">Annuler</button>`,
+  },
+  // « Passer » sur le dernier exercice à faire : il ne reste rien d'autre, on demande avant de finir.
+  'passer-dernier': {
+    html: () => {
+      const e = exoCourant();
+      const reste = e.cible.series - e.series.length;
+      return `<h2>C'est le dernier exercice</h2>
+        <div class="u-t-15">Il reste ${reste} série${reste > 1 ? 's' : ''} de ${esc(ficheDe(e).nom)}, et tous les autres exercices sont faits.</div>
+        <button class="btn-principal" data-action="fermer">Continuer l'exercice</button>
+        <button class="btn-secondaire" data-action="terminer">Terminer la séance sans le finir</button>`;
+    },
+  },
+  // On ne démarre pas une séance par-dessus une autre : elle serait perdue.
+  'deja-en-cours': {
+    theme: (m) => (m.hyrox ? 'theme-hyrox' : ''),
+    html: (m) => `<h2>Une séance est déjà en cours</h2>
+      <div class="u-t-15">« ${esc((m.hyrox ? d.enCoursHyrox : d.enCours).nom || 'Séance')} » n'est pas terminée. Finis-la ou arrête-la avant d'en commencer une autre.</div>
+      <button class="btn-principal" data-action="${m.hyrox ? 'reprendre-h' : 'reprendre'}">Reprendre cette séance</button>
+      <button class="btn-secondaire" data-action="fermer">Annuler</button>`,
   },
   quitter: {
     html: () => {
@@ -210,41 +228,29 @@ export const actions = {
     const actuel = d.records[id] || 0;
     const pas = Number(el.dataset.d);
     // Sans record, on part de 20 kg (barre olympique).
-    const v = Math.max(0, actuel ? actuel + pas : (pas > 0 ? 20 : 0));
-    if (v) d.records[id] = v;
-    else delete d.records[id];
-    if (d.enCours && exoCourant()?.exo === id) recalculerPlan(exoCourant(), exo(id));
-    enregistrer();
+    definirRecord(id, Math.max(0, actuel ? actuel + pas : (pas > 0 ? 20 : 0)));
     ui.modalGardeScroll = true;
   },
-  'record-inconnu'(el) {
-    delete d.records[el.dataset.id];
-    if (d.enCours && exoCourant()?.exo === el.dataset.id) recalculerPlan(exoCourant(), exo(el.dataset.id));
-    enregistrer();
-  },
+  'record-inconnu'(el) { definirRecord(el.dataset.id, null); },
   remplacer(el) {
-    const e = exoCourant();
-    d.enCours.exercices[d.enCours.index] = preparerExo({ exo: el.dataset.id, cible: e.cible });
+    // L'objectif de reps est celui du nouvel exercice ; le nombre de séries prévu ne change pas.
+    const cible = { ...exo(el.dataset.id).cible, series: exoCourant().cible.series };
+    d.enCours.exercices[d.enCours.index] = preparerExo({ exo: el.dataset.id, cible });
     enregistrer();
     ui.modal = null;
   },
   // L'exercice passé repart en fin de séance : il reviendra après tous les autres (ou pas, si on termine avant).
   'passer-exo'() {
     const ec = d.enCours;
+    if (prochainIndex(ec.index) < 0) { ui.modal = { type: 'passer-dernier' }; return; }
     ui.modal = null;
     const [passe] = ec.exercices.splice(ec.index, 1);
     ec.exercices.push(passe);
-    const suivant = prochainIndex(ec.exercices.length - 1);
-    if (suivant < 0) {
-      if (proposerEtirements()) return;
-      terminer();
-      return false;
-    }
-    ec.index = suivant;
+    ec.index = prochainIndex(ec.exercices.length - 1);
     enregistrer();
   },
   'recup-exo'(el) {
-    const def = exo(exoCourant().exo);
+    const def = ficheDe(exoCourant());
     const actuel = dureeRecup(def, d);
     d.recupExo[def.id] = Math.min(RECUP_MAX, Math.max(RECUP_MIN, actuel + Number(el.dataset.d) * RECUP_PAS));
     enregistrer();
@@ -252,6 +258,8 @@ export const actions = {
   },
   'recup-exo-regle'() { delete d.recupExo[exoCourant().exo]; enregistrer(); ui.modalGardeScroll = true; },
   'gene-zone'(el) {
+    // Le texte déjà tapé ne doit pas se perdre quand on choisit la zone.
+    ui.modal.note = document.getElementById('gene-note')?.value ?? ui.modal.note;
     ui.modal.zone = ui.modal.zone === el.dataset.z ? null : el.dataset.z;
     ui.modalGardeScroll = true;
   },
@@ -261,7 +269,7 @@ export const actions = {
     d.alertes[ui.modal.exo] = { date: aujourdhui(), zone: ui.modal.zone, note };
     enregistrer();
     ui.modal = null;
-    toast('Noté : tu seras prévenu la prochaine fois');
+    toast('Gêne notée');
   },
   'gene-effacer'() { delete d.alertes[ui.modal.exo]; enregistrer(); ui.modal = null; },
   // Saisie d'un nombre au clavier (charge, record d'haltéro, charge d'une étape de circuit).
@@ -272,7 +280,7 @@ export const actions = {
     let sous = '';
     if (quoi === 'charge') {
       const e = exoCourant();
-      const def = exo(e.exo);
+      const def = ficheDe(e);
       const i = e.series.length;
       valeur = e.plan ? chargeSerie(e, i) : (e.charge ?? e.conseillee);
       sous = `${def.nom} · série ${i + 1}${def.materiel === 'halteres' ? ' · par haltère' : ''}`;
@@ -295,21 +303,19 @@ export const actions = {
     const v = lireNombre(texte);
     const vide = !texte.trim();
     if ((v == null && !(vide && m.quoi !== 'charge')) || v > 500) {
+      Object.assign(m, { refuse: texte, focus: true }); // ce qui est tapé reste affiché, prêt à être corrigé
       toast('Tape un poids, par exemple 21,25');
       return false;
     }
     if (m.quoi === 'charge') {
       const e = exoCourant();
-      const def = exo(e.exo);
       if (e.plan) {
         e.plan[e.series.length] = v;
         // Record inconnu : la charge choisie vaut aussi pour les séries suivantes.
-        if (!d.records[def.id]) e.charge = v;
+        if (!d.records[e.exo]) e.charge = v;
       } else e.charge = v;
     } else if (m.quoi === 'record') {
-      if (v) d.records[m.id] = v;
-      else delete d.records[m.id];
-      if (d.enCours && exoCourant()?.exo === m.id) recalculerPlan(exoCourant(), exo(m.id));
+      definirRecord(m.id, v);
     } else if (m.quoi === 'etape') {
       // Vide : retour à la charge de compétition (stations Hyrox) ou sans charge.
       m.retour.e.charge = vide ? null : v;

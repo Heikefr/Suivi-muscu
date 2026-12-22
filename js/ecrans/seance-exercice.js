@@ -8,13 +8,13 @@
 // =====================================================================
 
 import { ICONES, chargeTexte, estHaltero, repsTexte } from '../commun.js';
-import { d, enregistrer, toast, ui } from '../etat.js';
+import { d, enregistrer, ui } from '../etat.js';
 import { illustration } from '../illustrations.js';
 import { records } from '../metier/bilan.js';
 import { ECHAUFFEMENTS, LIBELLES_ZONE } from '../metier/conseils.js';
-import { exo, seance } from '../metier/donnees.js';
+import { seance } from '../metier/donnees.js';
 import { historiqueExo } from '../metier/progression.js';
-import { chargeSerie, exoCourant, garderEcranAllume, libererEcran, terminer, validerSerie } from '../moteur/seance.js';
+import { chargeSerie, exoCourant, ficheDe, garderEcranAllume, libererEcran, terminer, validerSerie } from '../moteur/seance.js';
 import { proposerEtirements } from './etirements.js';
 import { esc, ilYa, nb } from '../outils.js';
 
@@ -72,7 +72,7 @@ function ecranEchauffement() {
   const ec = d.enCours;
   const ch = ECHAUFFEMENTS[ec.chauffe.type];
   const n = ec.chauffe.faites;
-  const premier = exo(exoCourant().exo);
+  const premier = ficheDe(exoCourant());
   const cases = Array.from({ length: ch.series }, (_, i) => (i < n
     ? `<div class="faite"><span>Série ${i + 1}</span><strong>faite</strong></div>`
     : `<div class="${i === n ? 'encours' : ''}"><span>Série ${i + 1}</span><strong>${i === n ? 'en cours' : 'à venir'}</strong></div>`)).join('');
@@ -86,7 +86,7 @@ function ecranEchauffement() {
     <div class="carte saisie">
       <div class="u-gras-700">Série ${Math.min(n + 1, ch.series)} sur ${ch.series}</div>
       <div class="u-t-20 u-gras-600">${esc(ch.consigne)}</div>
-      <div class="petit">Sans forcer : tu dois finir en ayant chaud, pas fatigué.</div>
+      <div class="petit">Sans forcer : le but est d'avoir chaud, sans fatigue.</div>
     </div>
     <div class="cases-series" style="grid-template-columns:repeat(${ch.series},minmax(0,1fr))">${cases}</div>
     <div class="pousse"></div>
@@ -106,7 +106,7 @@ function ecranEchauffement() {
  */
 export function ecranExercice() {
   const e = exoCourant();
-  const def = exo(e.exo);
+  const def = ficheDe(e);
   if (chauffeAFaire()) return ecranEchauffement();
   if (estHaltero(def)) return ecranHaltero(e, def);
   const fait = e.series.length;
@@ -212,7 +212,7 @@ function ecranHaltero(e, def) {
           <div class="petit">Série ${fait + 1} sur ${total} · ${repsTexte(reps, def)}</div>
           <button class="chiffre lien-chiffre valeur-saisie" data-action="saisie" data-quoi="charge" aria-label="Taper la charge" style="font-size:${charge == null ? 30 : 52}px">${charge == null ? 'À choisir' : nb(charge) + ' kg'}${ICONES.crayon}</button>
         </div>
-        ${record ? `<div class="pile u-items-flex-end u-ecart-4"><div class="chiffre u-t-28 u-c-accent">${nb(pct)} %</div><div class="petit u-t-12">de ton record ${nb(record)} kg</div></div>` : ''}
+        ${record ? `<div class="pile u-items-flex-end u-ecart-4"><div class="chiffre u-t-28 u-c-accent">${nb(pct)} %</div><div class="petit u-t-12">de ton record ${d.recordsEstimes[def.id] ? 'estimé ' : ''}${nb(record)} kg</div></div>` : ''}
       </div>
       <div class="petit">${record ? `Montée en charge : ${pcts.map((x, i) => (i === fait ? `<strong class="u-c-texte">${nb(x + dec)} %</strong>` : `${nb(x + dec)} %`)).join(' · ')}` : esc(e.raison)}</div>
     </div>
@@ -245,6 +245,7 @@ function lienMachinePrise() {
 /** Actions des boutons de cet écran (attribut data-action dans le HTML). */
 export const actions = {
   reprendre() {
+    ui.modal = null;
     ui.ecran = d.enCours.recup ? 'recup' : 'exercice';
     garderEcranAllume();
     window.scrollTo(0, 0);
@@ -264,7 +265,7 @@ export const actions = {
   },
   charge(el) {
     const e = exoCourant();
-    const def = exo(e.exo);
+    const def = ficheDe(e);
     const sens = Number(el.dataset.d);
     if (e.plan) {
       const i = e.series.length;
@@ -286,8 +287,6 @@ export const actions = {
     e.cible.series += 1;
     if (e.plan) e.plan.push(e.plan[e.plan.length - 1]);
     enregistrer();
-    toast(`Série ${e.cible.series} ajoutée`);
-    return false;
   },
   'retrait-serie'() {
     const e = exoCourant();
@@ -295,14 +294,12 @@ export const actions = {
     if (e.cible.series <= Math.max(1, e.series.length + 1)) return false;
     e.cible.series -= 1;
     enregistrer();
-    toast(`${e.cible.series} série${e.cible.series > 1 ? 's' : ''} prévue${e.cible.series > 1 ? 's' : ''}`);
-    return false;
   },
   valider() { validerSerie(); return false; },
   'valider-h'(el) { validerSerie(Number(el.dataset.n)); return false; },
   options() { ui.modal = { type: 'options' }; },
   'changer-exo'() { ui.modal = { type: 'changer-exo' }; },
-  'alerte-ok'(el) { delete d.alertes[el.dataset.id]; enregistrer(); toast('Alerte effacée'); },
+  'alerte-ok'(el) { delete d.alertes[el.dataset.id]; enregistrer(); },
   // Finir avant la fin (départ de la salle) : ce qui est fait est enregistré, le reste ignoré.
   'fin-anticipee'() { ui.modal = { type: 'fin-anticipee' }; },
   quitter() { ui.modal = { type: 'quitter' }; },

@@ -1,5 +1,7 @@
 // Calcul du poids conseillé (double progression) et des tendances.
-// Fonctions pures : testées par tests/progression.test.js.
+// Fonctions pures : testées par tests/progression.test.js et tests/catalogue.test.js.
+
+import { cibleFinale, exo } from './donnees.js';
 
 // Toutes les séances où l'exercice a été fait, de la plus ancienne à la plus récente.
 export function historiqueExo(historique, exoId) {
@@ -20,10 +22,16 @@ export function chargeDe(series) {
   return series.reduce((m, s) => Math.max(m, Number(s.charge) || 0), 0);
 }
 
-/** Arrondit à 1 décimale. */
-function arrondir(x) {
-  return Math.round(x * 100) / 100; // au centième : disques de 1,25 kg
+/** Arrondit au centième (disques de 1,25 kg). */
+const arrondir = (x) => Math.round(x * 100) / 100;
+
+/** Vrai si toutes les séries prévues ont été faites à la charge de travail, avec le maximum de répétitions. */
+function toutAuMax(series, cible) {
+  const charge = chargeDe(series);
+  const aCharge = series.filter((s) => (Number(s.charge) || 0) === charge);
+  return aCharge.length >= cible.series && aCharge.every((s) => s.reps >= cible.repsMax);
 }
+const jugeDur = (series) => series.some((s) => s.ressenti === 'dur');
 
 // Renvoie { charge, raison } pour la prochaine séance.
 // charge vaut null quand l'exercice n'a jamais été fait (à choisir sur place).
@@ -41,19 +49,17 @@ export function suggestion(def, cible, historique) {
 
   const der = passe[passe.length - 1];
   const charge = chargeDe(der.series);
-  const aCharge = der.series.filter((s) => (Number(s.charge) || 0) === charge);
-  const toutAuMax = der.series.length >= cible.series && aCharge.length >= cible.series
-    && aCharge.every((s) => s.reps >= cible.repsMax);
-  const dur = der.series.some((s) => s.ressenti === 'dur');
+  const max = toutAuMax(der.series, cible);
+  const dur = jugeDur(der.series);
   const sousObjectif = (seriesListe) => seriesListe.some((s) => s.reps < cible.repsMin);
 
-  if (toutAuMax && !dur) {
+  if (max && !dur) {
     return {
       charge: arrondir(charge + def.increment),
       raison: `${cible.repsMax} reps partout la dernière fois : +${String(def.increment).replace('.', ',')} kg`,
     };
   }
-  if (toutAuMax && dur) {
+  if (max && dur) {
     return { charge, raison: 'Objectif atteint mais jugé dur : on confirme avant de monter' };
   }
   if (sousObjectif(der.series)) {
@@ -96,8 +102,23 @@ export function derniereDate(historique, id) {
   return d;
 }
 
+/**
+ * Vrai si l'exercice stagne : au moins 3 séances de suite à la même charge, sans répétition gagnée
+ * entre la première et la dernière des 3 dernières, et sans augmentation de charge méritée.
+ * (Passer de 8 à 10 reps au même poids, c'est progresser : on garde l'exercice.)
+ */
+export function stagne(passe, cible) {
+  if (seancesMemeCharge(passe) < 3) return false;
+  const [avant, , der] = passe.slice(-3);
+  if (toutAuMax(der.series, cible) && !jugeDur(der.series)) return false;
+  // Même nombre de séries des deux côtés : une série ajoutée n'est pas un progrès.
+  const n = Math.min(avant.series.length, der.series.length);
+  const reps = (p) => p.series.slice(0, n).reduce((t, s) => t + s.reps, 0);
+  return reps(der) <= reps(avant);
+}
+
 // Choisit l'exercice d'une case : garde ce qui progresse, change ce qui stagne,
-// fait tourner les exercices secondaires une fois sur deux.
+// change les exercices secondaires toutes les 2 séances.
 // Renvoie { exo, raison } ; nomDe sert à écrire la raison.
 export function choisirPourCase(cas, historique, exclus, seanceId, nomDe = (id) => id) {
   const options = cas.options.filter((o) => !exclus.includes(o));
@@ -121,11 +142,9 @@ export function choisirPourCase(cas, historique, exclus, seanceId, nomDe = (id) 
     .sort((a, b) => (derniereDate(historique, a) < derniereDate(historique, b) ? -1 : 1))[0];
 
   const passe = historiqueExo(historique, dernier);
-  const memes = seancesMemeCharge(passe);
   const charge = passe.length ? chargeDe(passe[passe.length - 1].series) : 0;
-  if (options.length > 1 && charge > 0 && memes >= 3) {
-    const alt = autre();
-    return { exo: alt, raison: `${nomDe(dernier)} au même poids depuis ${memes} séances : on change de variante` };
+  if (options.length > 1 && charge > 0 && stagne(passe, cibleFinale(exo(dernier), cas.cible))) {
+    return { exo: autre(), raison: `${nomDe(dernier)} au même poids depuis ${seancesMemeCharge(passe)} séances, sans progrès : on change de variante` };
   }
 
   if (!cas.principal && options.length > 1) {
@@ -151,20 +170,40 @@ export function planHaltero(def, record, decalage = 0) {
   return def.pcts.map((pct) => (record ? arrondiBarre((record * (pct + decalage)) / 100) : null));
 }
 
-// Après une séance : nouvel ajustement (en points de %) et nouveau record éventuel.
-export function bilanHaltero(def, series, cibleReps, record, decalage = 0) {
+/** Limite de l'ajustement, en points de %. */
+export const DECALAGE_MAX = 15;
+
+/**
+ * Après une séance : nouvel ajustement (en points de %) et nouveau record éventuel.
+ * Record inconnu : il est estimé (meilleure charge réussie ÷ 0,8), puis réestimé à chaque séance réussie,
+ * pour qu'un départ prudent ne bloque pas les charges. Un record saisi, lui, n'est jamais réestimé.
+ * @param estime  vrai si le record actuel est une estimation
+ */
+export function bilanHaltero(def, series, cibleReps, record, decalage = 0, estime = false) {
   const ratees = series.reduce((t, s) => t + Math.max(0, cibleReps - s.reps), 0);
   const dur = series.some((s) => s.ressenti === 'dur');
   let nouveauDecalage = decalage;
-  if (series.length && ratees === 0 && !dur) nouveauDecalage = Math.min(15, decalage + 2.5);
-  else if (ratees >= 2) nouveauDecalage = Math.max(-15, decalage - 2.5);
+  const reussie = series.length > 0 && ratees === 0 && !dur;
+  if (reussie) nouveauDecalage = Math.min(DECALAGE_MAX, decalage + 2.5);
+  else if (ratees >= 2) nouveauDecalage = Math.max(-DECALAGE_MAX, decalage - 2.5);
 
   const reussies = series.filter((s) => s.reps >= cibleReps).map((s) => Number(s.charge) || 0);
   const meilleure = reussies.length ? Math.max(...reussies) : 0;
   let nouveauRecord = record;
-  if (!record && meilleure) nouveauRecord = arrondiBarre(meilleure / 0.8);
-  else if (record && meilleure > record) nouveauRecord = meilleure;
-  return { decalage: nouveauDecalage, record: nouveauRecord, recordBattu: Boolean(record && meilleure > record) };
+  if (!record) {
+    if (meilleure) nouveauRecord = arrondiBarre(meilleure / 0.8);
+    return { decalage: nouveauDecalage, record: nouveauRecord, recordBattu: false, estime: Boolean(meilleure), reussie };
+  }
+  if (meilleure > record) nouveauRecord = meilleure;
+  if (estime && reussie) {
+    // La charge la plus lourde du plan est passée : le record vaut au moins cette charge ÷ son %.
+    const deduit = arrondiBarre(meilleure / (Math.max(...def.pcts) / 100));
+    if (deduit > nouveauRecord) {
+      nouveauRecord = deduit;
+      nouveauDecalage = 2.5;
+    }
+  }
+  return { decalage: nouveauDecalage, record: nouveauRecord, recordBattu: !estime && meilleure > record, estime, reussie };
 }
 
 // Nombre de séances consécutives (les plus récentes) à la même charge.

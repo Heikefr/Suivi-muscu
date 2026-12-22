@@ -11,8 +11,8 @@ import { d, enregistrer, toast, ui } from '../etat.js';
 import { illustration } from '../illustrations.js';
 import { seance } from '../metier/donnees.js';
 import {
-  CHARGES, LIBRES, allureTexte, dureeCircuit, ecrireTemps, genererPlan, joursRestants, lireTemps, niveauCharges, noteCharge,
-  repartitionConseillee, seanceHyrox, semainesRestantes, suggestionLibre,
+  CHARGES, LIBRES, allureTexte, debutDePlan, dureeCircuit, dureeSeance, ecrireTemps, genererPlan, joursRestants, lireTemps, niveauCharges,
+  noteCharge, repartitionConseillee, seanceHyrox, semaineEnCours, semainesRestantes, suggestionLibre,
 } from '../metier/hyrox.js';
 import { aujourdhui, dateCourte, dateLongue, esc, ilYa, mmss } from '../outils.js';
 
@@ -23,14 +23,26 @@ function nomItem(it) {
   return 'Jour J';
 }
 
-/** Durée indicative d'une séance. */
+/** Les blocs d'une séance type, adaptés au ressenti. */
+const blocsDe = (s) => s.blocs(s.fixe ? 0 : d.hyroxAjust[s.id] || 0);
+
+/** Durée estimée d'une séance : « ≈ 65 min ». */
 function dureeSeanceHyrox(s) {
-  return `${s.duree} min`;
+  return `≈ ${dureeSeance(blocsDe(s), d.hyroxProfil?.reperes)} min`;
+}
+
+/** Ce que le ressenti a changé dans une séance : « +1 tour », « −5 min » ; '' si rien. */
+function texteAjust(s) {
+  const a = s.fixe ? 0 : d.hyroxAjust[s.id] || 0;
+  if (!a) return '';
+  const signe = a > 0 ? '+' : '−';
+  return s.pasMinutes ? `${signe}${Math.abs(a) * s.pasMinutes} min` : `${signe}${Math.abs(a)} tour${Math.abs(a) > 1 ? 's' : ''}`;
 }
 
 /** Résumé en une ligne du bloc principal d'une séance. */
 function resumeEtapes(s) {
-  const p = s.blocs(d.hyroxAjust[s.id] || 0).find((b) => b.nom !== 'Échauffement' && b.nom !== 'Retour au calme') || s.blocs(0)[0];
+  const blocs = blocsDe(s);
+  const p = blocs.find((b) => b.nom !== 'Échauffement' && b.nom !== 'Retour au calme') || blocs[0];
   const etapes = p.etapes.filter((e) => !e.repos).map((e) => e.texte);
   const liste = etapes.length > 4 ? `${etapes.slice(0, 4).join(', ')}…` : etapes.join(', ');
   return p.tours > 1 ? `${p.tours} tours : ${liste}` : liste;
@@ -51,6 +63,7 @@ function blocCircuits() {
 function ecranHyroxIntro() {
   return `<main class="ecran avec-nav theme-hyrox">
     <div class="entete">${pastille('hyrox')}<div><div class="sur-titre">Hyrox</div><h1>Prépare ton Hyrox</h1></div></div>
+    ${carteReprise()}
     <div class="carte pile u-ecart-8 u-t-15 u-interligne-1-45">
       <div>Indique une date de compétition et l'appli construit ton plan semaine par semaine. Ou entraîne-toi librement, sans date.</div>
       <div class="petit">Tes repères (10 km, rameur, SkiErg) servent à calculer tes allures. Si tu ne les connais pas, la séance test les mesure.</div>
@@ -71,51 +84,47 @@ function carteReprise() {
   </div>`;
 }
 
-/** Ce qui a déjà été fait dans la semaine `w` du plan. */
+/** Ce qui a déjà été fait dans la semaine `w` du plan : séances Hyrox par identifiant, séances de muscu dans l'ordre. */
 function faitesSemaine(w) {
   const dans = d.historique.filter((s) => s.date >= w.debut && s.date <= w.fin && !s.importee);
   const hy = {};
-  let mu = 0;
+  const mu = [];
   for (const s of dans) {
     if (s.seance?.startsWith('hyrox:')) {
       const id = s.seance.slice(6);
       (hy[id] = hy[id] || []).push(s);
-    } else mu++;
+    } else mu.push(s);
   }
   return { hy, mu };
 }
 
-/** Écran principal de l'onglet : le plan de la semaine. */
 /**
  * Ce que la carte Hyrox de l'accueil doit montrer, selon la situation.
  * etat : 'encours' (séance commencée), 'sans-profil', 'plan' (prochaine séance du plan),
  *        'plan-fait' (séances Hyrox de la semaine déjà faites) ou 'libre' (séance suggérée).
  */
 export function resumeHyrox() {
-  if (d.enCoursHyrox) return { etat: 'encours', titre: d.enCoursHyrox.nom };
+  if (d.enCoursHyrox) return { etat: 'encours' };
   const p = d.hyroxProfil;
   if (!p) return { etat: 'sans-profil' };
   const auj = aujourdhui();
   if (p.mode !== 'competition' || semainesRestantes(p.date, auj) === 0) {
     const s = seanceHyrox(suggestionLibre(d.historique));
-    return { etat: 'libre', id: s.id, titre: s.nom, sous: `Séance suggérée · ${dureeSeanceHyrox(s)}` };
+    return { etat: 'libre', id: s.id, titre: s.nom };
   }
-  const plan = genererPlan(p, auj);
-  const w = plan[0];
+  const w = semaineEnCours(genererPlan(p, auj), auj);
   const { hy } = faitesSemaine(w);
-  const j = joursRestants(p.date, auj);
-  const label = j <= 0 ? "Hyrox · c'est aujourd'hui" : `Hyrox · compétition dans ${j} jour${j > 1 ? 's' : ''}`;
-  const phase = `Semaine 1 sur ${plan.length} · ${w.phase.toLowerCase()}`;
   // Première séance Hyrox de la semaine qui n'a pas encore été faite.
   const reste = w.items.filter((it) => it.type === 'hyrox').find((it) => {
     if (hy[it.id]?.length) { hy[it.id].shift(); return false; }
     return true;
   });
-  if (!reste) return { etat: 'plan-fait', label, titre: 'Séances de la semaine faites', sous: phase };
+  if (!reste) return { etat: 'plan-fait' };
   const s = seanceHyrox(reste.id);
-  return { etat: 'plan', label, id: s.id, titre: s.nom, sous: `${phase} · ${dureeSeanceHyrox(s)}` };
+  return { etat: 'plan', id: s.id, titre: s.nom };
 }
 
+/** Écran principal de l'onglet : le plan de la semaine, ou les séances libres sans compétition à venir. */
 export function ecranHyrox() {
   const p = d.hyroxProfil;
   if (!p) return ecranHyroxIntro();
@@ -123,10 +132,10 @@ export function ecranHyrox() {
   if (p.mode !== 'competition' || semainesRestantes(p.date, auj) === 0) return ecranHyroxLibre(false);
 
   const plan = genererPlan(p, auj);
-  const w = plan[0];
+  const w = semaineEnCours(plan, auj);
   const j = joursRestants(p.date, auj);
   const { hy, mu } = faitesSemaine(w);
-  let muRestant = mu;
+  let muscuAVenir = 0;
   let prochaineMarquee = false;
   const lignes = w.items.map((it) => {
     if (it.type === 'competition') {
@@ -134,13 +143,15 @@ export function ecranHyrox() {
     }
     let faite = null;
     if (it.type === 'hyrox' && hy[it.id]?.length) faite = hy[it.id].shift();
-    if (it.type === 'muscu' && muRestant > 0) { muRestant--; faite = true; }
-    const titre = it.type === 'hyrox' ? seanceHyrox(it.id).nom : `Muscu · ${seance(prochaineSeance()).nom}`;
+    if (it.type === 'muscu' && mu.length) faite = mu.shift();
+    // Muscu : le nom de la séance faite, sinon la suivante dans l'ordre Push, Pull, Jambes.
+    const muscuId = it.type === 'muscu' && !faite ? prochaineSeance(muscuAVenir++) : null;
+    const titre = it.type === 'hyrox' ? seanceHyrox(it.id).nom : `Muscu · ${faite ? faite.nom || 'séance' : seance(muscuId).nom}`;
     if (faite) {
-      const info = faite === true ? 'Faite cette semaine' : `Faite ${ilYa(faite.date)}${faite.hyrox?.ressenti ? ` · ${faite.hyrox.ressenti}` : ''}`;
+      const info = `Faite ${ilYa(faite.date)}${faite.hyrox?.ressenti ? ` · ${faite.hyrox.ressenti}` : ''}`;
       return `<div class="carte ligne u-hmin-64"><span class="rond-h fait">${ICONES.coche.replace('var(--accent)', 'var(--fond)')}</span><span class="pile u-ecart-3 u-flex-1"><span class="u-gras-600 u-t-16">${esc(titre)}</span><span class="petit">${info}</span></span></div>`;
     }
-    const action = it.type === 'hyrox' ? `data-action="hyrox-apercu" data-id="${it.id}"` : `data-action="composer" data-id="${prochaineSeance()}"`;
+    const action = it.type === 'hyrox' ? `data-action="hyrox-apercu" data-id="${it.id}"` : `data-action="composer" data-id="${muscuId}"`;
     const sous = it.type === 'hyrox' ? `${esc(resumeEtapes(seanceHyrox(it.id)))} · ${dureeSeanceHyrox(seanceHyrox(it.id))}` : 'Ouvre ta séance de muscu habituelle';
     if (!prochaineMarquee) {
       prochaineMarquee = true;
@@ -151,8 +162,8 @@ export function ecranHyrox() {
   }).join('');
   const nbHy = w.items.filter((x) => x.type === 'hyrox').length;
   const nbMu = w.items.filter((x) => x.type === 'muscu').length;
-  const segments = plan.map((x, i) => `<div class="${i === 0 ? 'on' : ''}" title="${x.phase}"></div>`).join('');
-  const suite = plan.slice(1).map((x) => x.phase).filter((x, i, a) => a.indexOf(x) === i && x !== w.phase);
+  const segments = plan.map((x) => `<div class="${x.index < w.index ? 'fait' : x.index === w.index ? 'on' : ''}" title="${x.phase}"></div>`).join('');
+  const suite = plan.slice(w.index + 1).map((x) => x.phase).filter((x, i, a) => a.indexOf(x) === i && x !== w.phase);
   return `<main class="ecran avec-nav theme-hyrox">
     <div class="entete">
       ${pastille('hyrox')}
@@ -161,7 +172,7 @@ export function ecranHyrox() {
     </div>
     ${carteReprise()}
     <div class="carte pile u-ecart-10">
-      <div class="ligne"><div class="u-flex-1 u-gras-600">Semaine 1 sur ${plan.length}</div><div class="label u-c-accent u-t-12">${w.phase}</div></div>
+      <div class="ligne"><div class="u-flex-1 u-gras-600">Semaine ${w.index + 1} sur ${plan.length}</div><div class="label u-c-accent u-t-12">${w.phase}</div></div>
       <div class="segments" style="grid-template-columns:repeat(${plan.length},minmax(0,1fr))">${segments}</div>
       <div class="petit">${suite.length ? `Ensuite : ${suite.join(', puis ')}` : 'Dernière ligne droite'} · <button class="btn-lien u-hmin-0 u-pad-0 u-t-13 u-c-accent" data-action="voir-plan">Voir tout le plan</button></div>
     </div>
@@ -222,13 +233,13 @@ export function ligneEtape(e, reperes, etat = '', duree = null) {
 /** Aperçu d'une séance avant de la démarrer. */
 export function ecranHyroxApercu() {
   const s = seanceHyrox(ui.hyroxApercu);
-  const blocs = s.blocs(d.hyroxAjust[s.id] || 0);
+  const blocs = blocsDe(s);
   const reperes = d.hyroxProfil?.reperes || {};
-  const ajust = d.hyroxAjust[s.id] || 0;
+  const ajust = texteAjust(s);
   return `<main class="ecran theme-hyrox">
     <div class="ligne">
       <button class="btn-icone" data-action="onglet" data-id="hyrox" aria-label="Retour">${ICONES.retour}</button>
-      <div class="sur-titre u-flex-1">${dureeSeanceHyrox(s)}${ajust ? ` · adaptée à ton ressenti (${ajust > 0 ? '+' : ''}${ajust} tour${Math.abs(ajust) > 1 ? 's' : ''})` : ''}</div>
+      <div class="sur-titre u-flex-1">${dureeSeanceHyrox(s)}${ajust ? ` · adaptée à ton ressenti (${ajust})` : ''}</div>
     </div>
     <h1 class="u-t-28">${esc(s.nom)}</h1>
     <div class="petit u-t-15">${esc(s.description)}</div>
@@ -276,6 +287,7 @@ export function ecranHyroxProfil() {
       ${f.format === 'relais' ? '<div class="petit">En relais, chacun prend les charges de son sexe : choisis le tien.</div>' : ''}
       <div class="carte petit u-t-13 u-interligne-1-5">${(() => {
     const n = niveauCharges(f);
+    if (!n) return 'Choisis femme ou homme pour voir tes charges de compétition.';
     const c = CHARGES[n];
     return `<strong class="u-c-accent">Charges niveau ${n}</strong> · sled push ${c.sledPush} kg · sled pull ${c.sledPull} kg (traîneau compris) · farmers 2 × ${c.farmers} kg · sac ${c.fentes} kg · wall ball ${c.wallball} kg`;
   })()}</div>
@@ -296,7 +308,7 @@ export function ecranHyroxProfil() {
         ${repere('rameur1k', '1 000 m rameur', '/500 m', 2)}
         ${repere('ski1k', '1 000 m SkiErg', '/500 m', 2)}
       </div>
-      <div class="petit">Laisse vide si tu ne sais pas : la séance test les mesure pour toi.</div>
+      <div class="petit">Tape seulement les chiffres : 5500 donne 55:00. Laisse vide si tu ne sais pas, la séance test les mesure pour toi.</div>
     </div>
     <div class="barre-action theme-hyrox-fond">
       <button class="btn-principal" data-action="hp-ok">${f.mode === 'competition' ? (d.hyroxProfil ? 'Enregistrer et mettre à jour le plan' : 'Créer mon plan') : 'Enregistrer'}</button>
@@ -304,27 +316,31 @@ export function ecranHyroxProfil() {
   </main>`;
 }
 
-/** Actions des boutons de ce fichier (attribut data-action dans le HTML). */
 /** Fenêtres de l'onglet Hyrox (voir fenetres.js). */
 export const fenetres = {
   plan: {
     theme: 'theme-hyrox',
-    html: () => `<h2>Tout le plan</h2>
-      ${genererPlan(d.hyroxProfil, aujourdhui()).map((w) => `<div class="carte pile u-ecart-6">
+    html: () => {
+      const plan = genererPlan(d.hyroxProfil, aujourdhui());
+      const ici = semaineEnCours(plan, aujourdhui()).index;
+      return `<h2>Tout le plan</h2>
+      ${plan.map((w) => `<div class="carte pile u-ecart-6 ${w.index < ici ? 'semaine-passee' : w.index === ici ? 'u-cbord-accent' : ''}">
         <div class="ligne"><div class="u-flex-1 u-gras-600">Semaine ${w.index + 1} · du ${dateCourte(w.debut)} au ${dateCourte(w.fin)}</div><div class="label u-c-accent u-t-11">${w.phase}</div></div>
-        <div class="petit">${w.items.map(nomItem).join(' · ')}</div>
+        <div class="petit">${w.index === ici ? '<strong>Cette semaine</strong> · ' : ''}${w.items.map(nomItem).join(' · ')}</div>
       </div>`).join('')}
-      <button class="btn-principal" data-action="fermer">Fermer</button>`,
+      <button class="btn-principal" data-action="fermer">Fermer</button>`;
+    },
   },
 };
 
+/** Actions des boutons de ce fichier (attribut data-action dans le HTML). */
 export const actions = {
   'hyrox-profil'() {
     const p = d.hyroxProfil;
     const r = p?.reperes || {};
     ui.hp = {
-      mode: p?.mode || 'competition', date: p?.date || '', niveau: p?.niveau || 'open', format: p?.format || 'duo',
-      genre: p?.genre || 'femme', hyroxParSemaine: p?.hyroxParSemaine || 2,
+      mode: p?.mode || 'competition', date: p?.date || '', niveau: p?.niveau || 'open', format: p?.format || 'solo',
+      genre: p?.genre || '', hyroxParSemaine: p?.hyroxParSemaine || 2,
       reperes: { course10k: ecrireTemps(r.course10k), rameur1k: ecrireTemps(r.rameur1k), ski1k: ecrireTemps(r.ski1k) },
     };
     ui.ecran = 'hyrox-profil';
@@ -333,22 +349,27 @@ export const actions = {
   hp(el) {
     ui.hp[el.dataset.champ] = el.dataset.v;
     // Mixte n'existe qu'en duo.
-    if (ui.hp.format !== 'duo' && ui.hp.genre === 'mixte') ui.hp.genre = 'femme';
+    if (ui.hp.format !== 'duo' && ui.hp.genre === 'mixte') ui.hp.genre = '';
   },
   'hp-h'(el) { ui.hp.hyroxParSemaine = Math.min(3, Math.max(1, ui.hp.hyroxParSemaine + Number(el.dataset.d))); },
   'hp-ok'() {
     const f = ui.hp;
     if (f.mode === 'competition' && (!f.date || f.date < aujourdhui())) { toast('Choisis une date de compétition à venir'); return false; }
+    if (!f.genre) { toast('Choisis femme ou homme, pour tes charges'); return false; }
     const reperes = {};
     for (const [k, v] of Object.entries(f.reperes)) {
       const s = lireTemps(v);
-      if (v && !s) { toast('Temps à écrire sous la forme mm:ss (ex. 55:00)'); return false; }
+      if (v && !s) { toast('Vérifie tes temps : 5500 pour 55:00'); return false; }
       if (s) reperes[k] = s;
     }
-    d.hyroxProfil = { mode: f.mode, date: f.mode === 'competition' ? f.date : (d.hyroxProfil?.date || ''), niveau: f.niveau, format: f.format, genre: f.genre, hyroxParSemaine: f.hyroxParSemaine, reperes };
+    // Le plan garde sa date de départ, sauf si la compétition change : il repart alors de cette semaine.
+    const avant = d.hyroxProfil;
+    const memePlan = avant?.mode === 'competition' && avant.date === f.date && avant.debutPlan;
+    const debutPlan = f.mode !== 'competition' ? null : memePlan ? avant.debutPlan : debutDePlan(aujourdhui());
+    d.hyroxProfil = { mode: f.mode, date: f.mode === 'competition' ? f.date : (avant?.date || ''), debutPlan, niveau: f.niveau, format: f.format, genre: f.genre, hyroxParSemaine: f.hyroxParSemaine, reperes };
     enregistrer();
     ui.ecran = 'hyrox';
-    toast(f.mode === 'competition' ? 'Plan créé' : 'Profil enregistré');
+    toast(f.mode === 'competition' && !memePlan ? 'Plan créé' : 'Profil enregistré');
     return false;
   },
   'hyrox-libre'() { ui.ecran = 'hyrox-libre'; window.scrollTo(0, 0); },

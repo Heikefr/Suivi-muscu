@@ -9,7 +9,7 @@ export function esc(t) {
   return String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-/** Nombre à la française, 1 décimale au plus : 42.5 → « 42,5 ». */
+/** Nombre à la française, au centième : 42.5 → « 42,5 », 21.25 → « 21,25 ». */
 export function nb(x) {
   return String(Math.round(x * 100) / 100).replace('.', ',');
 }
@@ -24,11 +24,14 @@ export function lireNombre(texte) {
   return Math.round(Number(t) * 100) / 100;
 }
 
-/** Date du jour au format AAAA-MM-JJ (heure du téléphone). */
-export function aujourdhui() {
-  const t = new Date();
+/** Date AAAA-MM-JJ d'un moment (objet Date ou millisecondes), à l'heure du téléphone. */
+export function jourDe(moment) {
+  const t = new Date(moment);
   return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
 }
+
+/** Date du jour au format AAAA-MM-JJ (heure du téléphone). */
+export const aujourdhui = () => jourDe(new Date());
 
 /** « 15/11 ». */
 export function dateCourte(iso) {
@@ -61,7 +64,7 @@ export function debutSemaine() {
   const t = new Date();
   t.setHours(0, 0, 0, 0);
   t.setDate(t.getDate() - ((t.getDay() + 6) % 7));
-  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+  return jourDe(t);
 }
 
 /** Durée en secondes → « 4:05 ». */
@@ -73,8 +76,7 @@ export function mmss(s) {
 /** Date AAAA-MM-JJ décalée de `n` jours. */
 export function ajouterJours(iso, n) {
   const [a, m, j] = iso.split('-').map(Number);
-  const t = new Date(a, m - 1, j + n);
-  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+  return jourDe(new Date(a, m - 1, j + n));
 }
 
 /** Identifiant unique pour une séance ou un circuit enregistré : « p » + date + hasard. */

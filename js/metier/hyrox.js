@@ -10,45 +10,45 @@ import { mmss, nb } from '../outils.js';
 /** Distance lisible : 800 → « 800 m », 1500 → « 1,5 km ». */
 export const dist = (m) => (m >= 1000 ? `${nb(m / 1000)} km` : `${m} m`);
 
-/** Étapes : chaque fonction fabrique une étape de séance (texte, schéma, allure ou charge). */
+/** Étapes : chaque fonction fabrique une étape de séance (texte, schéma, allure ou charge). `type` et `m` ou `reps` servent à estimer sa durée. */
 const course = (m, mode = 'compromis') => ({
-  texte: `${dist(m)} course`, dessin: 'h-course', allure: { type: 'course', mode },
+  type: 'course', m, texte: `${dist(m)} course`, dessin: 'h-course', allure: { type: 'course', mode },
   conseil: 'Foulée courte et relâchée. Ne pars pas trop vite après un atelier.',
 });
 const courseMin = (min, mode = 'facile') => ({
   texte: `${min} min de course`, dessin: 'h-course', duree: min * 60, allure: { type: 'course', mode },
-  conseil: 'Tu dois pouvoir parler en courant. Si tu es essoufflée, ralentis.',
+  conseil: 'Tu dois pouvoir parler en courant. Sinon, ralentis.',
 });
 const ski = (m, delta = 3) => ({
-  texte: `${dist(m)} SkiErg`, dessin: 'h-ski', allure: { type: 'ski', delta },
+  type: 'ski', m, texte: `${dist(m)} SkiErg`, dessin: 'h-ski', allure: { type: 'ski', delta },
   conseil: 'Bras tendus en haut, tire avec le dos et les abdos, plie légèrement les genoux.',
 });
 const rameur = (m, delta = 3) => ({
-  texte: `${dist(m)} rameur`, dessin: 'h-rameur', allure: { type: 'rameur', delta },
+  type: 'rameur', m, texte: `${dist(m)} rameur`, dessin: 'h-rameur', allure: { type: 'rameur', delta },
   conseil: 'Jambes, puis buste, puis bras. Retour dans l\'ordre inverse, sans te précipiter.',
 });
 const sledPush = (m = 50, intensite = 'compet') => ({
-  texte: `${m} m sled push`, dessin: 'h-sled-push', charge: 'sledPush', intensite,
+  type: 'sledPush', m, texte: `${m} m sled push`, dessin: 'h-sled-push', charge: 'sledPush', intensite,
   conseil: 'Bras tendus ou fléchis, corps penché, petits pas rapides. Ne t\'arrête pas au milieu.',
 });
 const sledPull = (m = 50, intensite = 'compet') => ({
-  texte: `${m} m sled pull`, dessin: 'h-sled-pull', charge: 'sledPull', intensite,
+  type: 'sledPull', m, texte: `${m} m sled pull`, dessin: 'h-sled-pull', charge: 'sledPull', intensite,
   conseil: 'Recule en tirant la corde main sur main, jambes fléchies, dos droit.',
 });
 const bbj = (m = 80) => ({
-  texte: `${m} m burpees sauts en longueur`, dessin: 'h-bbj',
+  type: 'bbj', m, texte: `${m} m burpees sauts en longueur`, dessin: 'h-bbj',
   conseil: 'Burpee, puis saut pieds joints vers l\'avant. Trouve un rythme régulier, pas de sprint.',
 });
 const farmers = (m = 200, intensite = 'compet') => ({
-  texte: `${m} m farmers carry`, dessin: 'h-farmers', charge: 'farmers', intensite,
+  type: 'farmers', m, texte: `${m} m farmers carry`, dessin: 'h-farmers', charge: 'farmers', intensite,
   conseil: 'Épaules basses, gainage serré, pas rapides. Pose les kettlebells avant de lâcher.',
 });
 const fentes = (m = 100) => ({
-  texte: `${m} m fentes sac de sable`, dessin: 'h-fentes', charge: 'fentes', intensite: 'compet',
+  type: 'fentes', m, texte: `${m} m fentes sac de sable`, dessin: 'h-fentes', charge: 'fentes', intensite: 'compet',
   conseil: 'Sac sur les épaules, genou arrière qui touche le sol à chaque pas, buste droit.',
 });
 const wallBalls = (n) => ({
-  texte: `${n} wall balls`, dessin: 'h-wallball', charge: 'wallball', intensite: 'compet',
+  type: 'wallBalls', reps: n, texte: `${n} wall balls`, dessin: 'h-wallball', charge: 'wallball', intensite: 'compet',
   conseil: 'Squat complet, lance avec les jambes. Fais des séries courtes avant d\'être à bout.',
 });
 const velo = (min) => ({ texte: `${min} min vélo facile`, dessin: 'h-velo', duree: min * 60, conseil: 'Pour chauffer : tu dois pouvoir parler.' });
@@ -75,7 +75,8 @@ export const CHARGES = {
 // niveau 3 : homme Pro (solo, duo). Relais : charges du sexe de la personne.
 export function niveauCharges(profil) {
   if (!profil) return null;
-  const { niveau = 'open', format = 'solo', genre = 'femme' } = profil;
+  const { niveau = 'open', format = 'solo', genre } = profil;
+  if (!genre) return null; // catégorie pas encore choisie : pas de charge en kilos
   if (format === 'relais') return genre === 'homme' ? 2 : 1;
   if (format === 'duo' && genre === 'mixte') return 2;
   if (genre === 'homme') return niveau === 'pro' ? 3 : 2;
@@ -113,6 +114,7 @@ export function noteCharge(etape, niveau) {
 
 // ---------- Séances types ----------
 // a = ajustement selon le ressenti (−2 à +2 tours sur la partie principale).
+// fixe : séance qui ne s'adapte pas au ressenti (toujours les mêmes étapes) ; pasMinutes : elle s'adapte en minutes, pas en tours.
 
 /** Nombre de tours ajusté par le ressenti (jamais moins de 1). */
 const tours = (base, a) => Math.max(1, base + a);
@@ -122,7 +124,7 @@ const retourCalme = { nom: 'Retour au calme', tours: 1, etapes: [velo(5), mobili
 
 export const SEANCES_HYROX = [
   {
-    id: 'course-ateliers', nom: 'Course + ateliers', duree: 50,
+    id: 'course-ateliers', nom: 'Course + ateliers',
     description: 'Courir fatigué, comme en compétition : course et ateliers enchaînés.',
     blocs: (a) => [
       echauffementErgo,
@@ -131,7 +133,7 @@ export const SEANCES_HYROX = [
     ],
   },
   {
-    id: 'ergo', nom: 'Intervalles ergo', duree: 45,
+    id: 'ergo', nom: 'Intervalles ergo',
     description: 'SkiErg et rameur en fractionné, à ton allure de référence.',
     blocs: (a) => [
       echauffementErgo,
@@ -140,7 +142,7 @@ export const SEANCES_HYROX = [
     ],
   },
   {
-    id: 'intervalles-course', nom: 'Intervalles course', duree: 50,
+    id: 'intervalles-course', nom: 'Intervalles course',
     description: 'Fractionné à ton allure 10 km pour courir plus vite entre les ateliers.',
     blocs: (a) => [
       echauffementCourse,
@@ -149,7 +151,7 @@ export const SEANCES_HYROX = [
     ],
   },
   {
-    id: 'force-hyrox', nom: 'Force Hyrox', duree: 50,
+    id: 'force-hyrox', nom: 'Force Hyrox',
     description: 'Sled, fentes, farmers carry et wall balls : la force spécifique des ateliers.',
     blocs: (a) => [
       echauffementErgo,
@@ -160,7 +162,7 @@ export const SEANCES_HYROX = [
     ],
   },
   {
-    id: 'course-facile', nom: 'Course facile', duree: 45,
+    id: 'course-facile', nom: 'Course facile', pasMinutes: 5,
     description: 'Endurance fondamentale : la base pour tenir les 8 km.',
     blocs: (a) => [
       { nom: 'Principal', tours: 1, etapes: [courseMin(Math.max(20, 40 + a * 5), 'facile')] },
@@ -168,7 +170,7 @@ export const SEANCES_HYROX = [
     ],
   },
   {
-    id: 'demi-simulation', nom: 'Demi-simulation', duree: 45,
+    id: 'demi-simulation', nom: 'Demi-simulation', fixe: true,
     description: 'Les 4 premiers ateliers dans l\'ordre de la course. En duo : courez ensemble et partagez les ateliers comme le jour J.',
     blocs: () => [
       echauffementErgo,
@@ -177,7 +179,7 @@ export const SEANCES_HYROX = [
     ],
   },
   {
-    id: 'simulation', nom: 'Simulation complète', duree: 90,
+    id: 'simulation', nom: 'Simulation complète', fixe: true,
     description: '8 × 1 km de course + les 8 ateliers dans l\'ordre. En duo : partagez le travail aux ateliers, courez ensemble.',
     blocs: () => [
       echauffementErgo,
@@ -190,7 +192,7 @@ export const SEANCES_HYROX = [
     ],
   },
   {
-    id: 'activation', nom: 'Activation avant compétition', duree: 30,
+    id: 'activation', nom: 'Activation avant compétition', fixe: true,
     description: 'Semaine de compétition : garder du rythme sans se fatiguer.',
     blocs: () => [
       { nom: 'Principal', tours: 1, etapes: [courseMin(15, 'facile'), rameur(500, 0), repos(120), sledPush(25, 'legere'), repos(120), course(500, 'compromis')] },
@@ -198,7 +200,7 @@ export const SEANCES_HYROX = [
     ],
   },
   {
-    id: 'test', nom: 'Séance test', duree: 45,
+    id: 'test', nom: 'Séance test', fixe: true,
     description: 'Mesure tes repères : 1 km de course, 1 km de SkiErg et 1 km de rameur, à fond mais réguliers.',
     blocs: () => [
       echauffementErgo,
@@ -220,9 +222,20 @@ export function seanceHyrox(id) {
 
 // ---------- Allures ----------
 
+/**
+ * Met en forme un temps pendant la frappe : le clavier à chiffres de l'iPhone n'a pas de « : ».
+ * « 5500 » → « 55:00 », « 10230 » → « 1:02:30 ».
+ */
+export function formaterTemps(texte) {
+  const c = String(texte || '').replace(/\D/g, '').slice(0, 6);
+  if (c.length <= 2) return c;
+  const [h, m, s] = [c.slice(0, -4), c.slice(-4, -2), c.slice(-2)];
+  return [h, m, s].filter(Boolean).join(':');
+}
+
 // "52:30" ou "1:02:30" → secondes ; texte vide ou illisible → null.
 export function lireTemps(texte) {
-  const m = String(texte || '').trim().match(/^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})$/);
+  const m = String(texte || '').trim().match(/^(?:(\d{1,2}):)?(\d{1,2}):([0-5]\d)$/);
   if (!m) return null;
   const s = (Number(m[1] || 0) * 3600) + Number(m[2]) * 60 + Number(m[3]);
   return s > 0 ? s : null;
@@ -315,15 +328,38 @@ const ROTATION = {
   Pic: ['demi-simulation', 'intervalles-course', 'ergo'],
 };
 
-// Plan complet : une entrée par semaine, de la semaine en cours à celle de la compétition.
+/**
+ * Lundi où commence le plan. Il est enregistré dans le profil (debutPlan) : sans lui, le plan
+ * repartirait de la semaine 1 à chaque ouverture.
+ */
+export function debutDePlan(aujourdHui) {
+  return iso(lundiDepart(aujourdHui));
+}
+
+/** Donne une date de départ à un plan créé avant la version 0.12. Renvoie vrai si le profil a changé. */
+export function completerProfil(profil, aujourdHui) {
+  if (profil?.mode !== 'competition' || profil.debutPlan || !(profil.date >= aujourdHui)) return false;
+  profil.debutPlan = debutDePlan(aujourdHui);
+  return true;
+}
+
+/**
+ * Plan complet : une entrée par semaine, du début du plan à la semaine de la compétition.
+ * Vide si la compétition est passée. Dans chaque phase, les séances tournent dans l'ordre de ROTATION.
+ */
 export function genererPlan(profil, aujourdHui) {
-  const total = semainesRestantes(profil.date, aujourdHui);
+  if (!semainesRestantes(profil.date, aujourdHui)) return [];
   const h = Math.min(3, Math.max(1, profil.hyroxParSemaine || 2));
+  const fin = lundi(profil.date);
+  const prevu = lundi(profil.debutPlan || debutDePlan(aujourdHui));
+  const debut = prevu > fin ? fin : prevu;
+  const total = Math.round((fin - debut) / (7 * 86400000)) + 1;
   const plan = [];
-  const debut = lundiDepart(aujourdHui);
+  let rang = 0; // semaine dans la phase : chaque phase commence par sa séance la plus importante
   for (let i = 0; i < total; i++) {
     const restantes = total - i;
     const phase = phaseSemaine(restantes);
+    rang = phase === plan[i - 1]?.phase ? rang + 1 : 0;
     const deb = new Date(debut.getTime() + i * 7 * 86400000);
     const fin = new Date(deb.getTime() + 6 * 86400000);
     let items;
@@ -331,13 +367,18 @@ export function genererPlan(profil, aujourdHui) {
       items = [{ type: 'hyrox', id: 'activation' }, { type: 'competition' }];
     } else {
       const rot = ROTATION[phase];
-      const hy = Array.from({ length: h }, (_, k) => ({ type: 'hyrox', id: rot[(i * h + k) % rot.length] }));
+      const hy = Array.from({ length: h }, (_, k) => ({ type: 'hyrox', id: rot[(rang * h + k) % rot.length] }));
       const mu = Array.from({ length: 3 - h }, () => ({ type: 'muscu' }));
       items = phase === 'Pic' ? [...hy, ...mu] : [hy[0], ...mu.slice(0, 1), ...hy.slice(1), ...mu.slice(1)];
     }
     plan.push({ index: i, debut: iso(deb), fin: iso(fin), phase, items, restantes });
   }
   return plan;
+}
+
+/** Semaine du plan où l'on se trouve (la première si le plan commence demain). */
+export function semaineEnCours(plan, aujourdHui) {
+  return plan.find((w) => aujourdHui <= w.fin) || plan[plan.length - 1];
 }
 
 // Séance libre suggérée : celle pas faite depuis le plus longtemps.
@@ -449,16 +490,38 @@ export function circuitValide(c) {
   return Boolean(c?.etapes?.some((et) => et.type !== 'repos'));
 }
 
-// Durée estimée d'une étape, en secondes (allures moyennes, pour donner un ordre d'idée).
+// ---------- Durées estimées ----------
+
+// Secondes par mètre et par répétition : allures moyennes, pour donner un ordre d'idée.
 const SECONDES_PAR_M = { course: 0.33, ski: 0.27, rameur: 0.26, sledPush: 1.8, sledPull: 2, bbj: 3.5, farmers: 0.6, fentes: 2.5, velo: 0.12, libre: 0.5 };
-function dureeEtape(et) {
+const parMetres = (type, m) => m * (SECONDES_PAR_M[type] ?? 0.5);
+const parReps = (type, n) => n * (type === 'bbj' ? 6 : 3.5);
+/** Minutes arrondies à 5 (au moins 5). */
+const enMinutes = (s) => Math.max(5, Math.round(s / 60 / 5) * 5);
+
+/** Durée d'une étape de circuit libre, en secondes. */
+function dureeEtapeCircuit(et) {
   if (et.unite === 's') return et.valeur;
-  if (et.unite === 'reps') return et.valeur * (et.type === 'bbj' ? 6 : 3.5);
-  return et.valeur * (SECONDES_PAR_M[et.type] ?? 0.5);
+  return et.unite === 'reps' ? parReps(et.type, et.valeur) : parMetres(et.type, et.valeur);
 }
 
-/** Durée estimée d'un circuit, en minutes arrondies à 5 (au moins 5). */
+/** Durée d'une étape de séance type, en secondes : à l'allure de la personne si on la connaît. */
+function dureeEtape(e, reperes) {
+  if (e.repos || e.duree) return e.repos || e.duree;
+  if (e.emom) return e.emom * 60;
+  if (e.reps) return parReps(e.type, e.reps);
+  if (e.type === 'course' && reperes.course10k) return (e.m * (reperes.course10k / 10 + (ECART_COURSE[e.allure.mode] ?? 0))) / 1000;
+  if (e.type === 'ski' && reperes.ski1k) return (e.m * (reperes.ski1k / 2 + e.allure.delta)) / 500;
+  if (e.type === 'rameur' && reperes.rameur1k) return (e.m * (reperes.rameur1k / 2 + e.allure.delta)) / 500;
+  return parMetres(e.type, e.m);
+}
+
+/** Durée estimée d'une séance type, en minutes. */
+export function dureeSeance(blocs, reperes = {}) {
+  return enMinutes(blocs.reduce((t, b) => t + b.tours * b.etapes.reduce((x, e) => x + dureeEtape(e, reperes), 0), 0));
+}
+
+/** Durée estimée d'un circuit libre, en minutes. */
 export function dureeCircuit(c) {
-  const tour = c.etapes.reduce((t, et) => t + dureeEtape(et), 0);
-  return Math.max(5, Math.round((tour * Math.max(1, c.tours || 1)) / 60 / 5) * 5);
+  return enMinutes(Math.max(1, c.tours || 1) * c.etapes.reduce((t, et) => t + dureeEtapeCircuit(et), 0));
 }

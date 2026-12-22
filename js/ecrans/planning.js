@@ -9,8 +9,9 @@
 // =====================================================================
 
 import { ICONES } from '../commun.js';
-import { composer } from '../moteur/composition.js';
+import { casesPrevues, composer } from '../moteur/composition.js';
 import { d, enregistrer, toast, ui } from '../etat.js';
+import { dureeMinutes } from '../metier/bilan.js';
 import { seance } from '../metier/donnees.js';
 import { dureeCircuit } from '../metier/hyrox.js';
 import {
@@ -70,7 +71,7 @@ function fenetreJour(m) {
   const lundi = lundiDe(m.date);
   const { faites, prevus } = etatSemaine(d, lundi, auj)[m.date];
   const lignesFaites = faites.map((s) => `<button class="choix u-hmin-58" data-action="voir-seance" data-id="${esc(s.id)}" data-jour="${m.date}">
-      <span><span class="nom u-t-15">${esc(s.nom || s.seance)}</span><span class="petit">${s.hyrox ? `Hyrox · ${mmss(s.hyrox.total)}` : `${s.exercices.length} exercice${s.exercices.length > 1 ? 's' : ''} · ${Math.max(1, Math.round(((s.fin || 0) - (s.debut || 0)) / 60000))} min`}</span></span>
+      <span><span class="nom u-t-15">${esc(s.nom || s.seance)}</span><span class="petit">${s.hyrox ? `Hyrox · ${mmss(s.hyrox.total)}` : `${s.exercices.length} exercice${s.exercices.length > 1 ? 's' : ''} · ${dureeMinutes(s)} min`}</span></span>
       ${ICONES.suite}</button>`).join('');
   const aVenir = prevus.filter((p) => p.statut !== 'faite');
   const lignesPrevues = aVenir.map((p) => {
@@ -184,7 +185,7 @@ function demarrerPrevu(date, id) {
   if (seance(p.cle)) {
     composer(p.cle);
     if (p.compo?.length) {
-      ui.compo.cases = p.compo.map((k) => ({ role: k.role || '', options: [], cible: k.cible, exo: k.exo, raison: '' }));
+      ui.compo.cases = casesPrevues(p.compo);
       ui.compo.mode = 'prevue';
     }
     ui.compo.plan = plan;
@@ -271,7 +272,7 @@ export const actions = {
     const date = el.dataset.date;
     const p = planSemaine(d, lundiDe(date))[date].find((x) => x.id === el.dataset.id);
     composer(p.cle);
-    if (p.compo?.length) ui.compo.cases = p.compo.map((k) => ({ role: k.role || '', options: [], cible: k.cible, exo: k.exo, raison: '' }));
+    if (p.compo?.length) ui.compo.cases = casesPrevues(p.compo);
     // Mode « à l'avance » : le bouton du bas enregistre au lieu de démarrer.
     ui.compo.avance = { date, id: p.id };
     ui.modal = null;

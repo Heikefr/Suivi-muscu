@@ -11,7 +11,7 @@ import { clignoter, d, enregistrer, toast, ui } from '../etat.js';
 import { illustration } from '../illustrations.js';
 import { LIBELLES_ZONE, erreurAEviter } from '../metier/conseils.js';
 import { EXERCICES, exo } from '../metier/donnees.js';
-import { ajouterExo, allerExo, chargeSerie, exoCourant, finRecup, terminer } from '../moteur/seance.js';
+import { ajouterExo, allerExo, chargeSerie, exoCourant, ficheDe, finRecup, terminer } from '../moteur/seance.js';
 import { aujourdhui, esc, mmss } from '../outils.js';
 import { proposerEtirements } from './etirements.js';
 import { resumeSeries } from './seance-fin.js';
@@ -43,10 +43,10 @@ export function ecranRecup() {
   const ec = d.enCours;
   const r = ec.recup;
   const exoFait = ec.exercices[r.exoIndex];
-  const defFait = exo(exoFait.exo);
+  const defFait = ficheDe(exoFait);
   const derSerie = exoFait.series[r.serieIndex];
   const e = exoCourant();
-  const def = exo(e.exo);
+  const def = ficheDe(e);
   const theme = estHaltero(defFait) ? 'theme-haltero' : '';
   const btnR = (v, t) => `<button data-action="ressenti" data-v="${v}" class="${derSerie?.ressenti === v ? 'on' : ''}" aria-pressed="${derSerie?.ressenti === v}">${t}</button>`;
   const exoTermine = exoFait.series.length >= exoFait.cible.series;
@@ -94,7 +94,7 @@ export function ecranRecup() {
   return `<main class="ecran ${theme} u-ecart-18">
     <div class="ligne">
       <div class="pile u-ecart-6 u-flex-1">
-        <div class="sur-titre">${esc(nomExo(exoFait.exo))} · série ${r.serieIndex + 1} validée</div>
+        <div class="sur-titre">${esc(defFait.nom)} · série ${r.serieIndex + 1} validée</div>
         <h1 class="u-t-26" id="recup-titre">Récupération</h1>
       </div>
       ${r.finSeance ? '' : '<button class="btn-terminer" data-action="fin-anticipee">Terminer</button>'}
@@ -136,7 +136,7 @@ export function tuilesSuivant(choisi, exclure = -1) {
   const tuiles = ec.exercices.map((x, i) => {
     const n = x.series.length;
     if (n >= x.cible.series || i === exclure) return '';
-    const def = exo(x.exo);
+    const def = ficheDe(x);
     const reste = x.cible.series - n;
     const detail = `${reste} série${reste > 1 ? 's' : ''}${n ? ` restante${reste > 1 ? 's' : ''}` : ''} · ${x.cible.repsMin === x.cible.repsMax ? x.cible.repsMin : `${x.cible.repsMin} à ${x.cible.repsMax}`} ${def.unite === 's' ? 's' : 'reps'}`;
     return `<button class="tuile tuile-suivant ${i === choisi ? 'choisi' : ''}" data-action="choisir-suivant" data-i="${i}" aria-pressed="${i === choisi}">
@@ -157,7 +157,7 @@ export function ecranMaSeance() {
   const ec = d.enCours;
   const faits = ec.exercices.filter((x) => x.series.length >= x.cible.series).length;
   const tuiles = ec.exercices.map((x, i) => {
-    const def = exo(x.exo);
+    const def = ficheDe(x);
     const n = x.series.length;
     const total = x.cible.series;
     const etat = n >= total ? 'faite' : i === ec.index ? 'encours' : n ? 'entamee' : '';

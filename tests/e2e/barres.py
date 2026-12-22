@@ -353,6 +353,7 @@ with sync_playwright() as p:
             resultats.append(('12 Hyrox', f"bloc {hh['b']}", False, ' '.join(b)))
         vus.append(hh['b'])
         if pg.locator('[data-action="etape-ok"]').count():
+            pg.wait_for_timeout(720)  # un double appui est ignoré pendant 0,7 s
             pg.click('[data-action="etape-ok"]')
         elif pg.locator('[data-action="etape-passer"]').count():
             pg.click('[data-action="etape-passer"]')
